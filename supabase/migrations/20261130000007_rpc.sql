@@ -3,7 +3,8 @@
 --
 -- All are SECURITY DEFINER with an empty search_path, check the caller
 -- themselves, and fail with stable error codes via private.fail():
---   not_authenticated, forbidden, invalid_categories, insufficient_balance,
+--   not_authenticated, forbidden, invalid_categories, invalid_game_name,
+--   invalid_team_name, insufficient_balance,
 --   not_enough_questions, category_exhausted, invalid_replay, game_not_found,
 --   game_finished, negative_score_not_allowed, invalid_answers,
 --   preview_not_found, unknown_product, purchase_not_found, invalid_argument
@@ -132,9 +133,9 @@ $$;
 -- -----------------------------------------------------------------------------
 create or replace function public.start_game(
   p_category_ids uuid[],
+  p_name         text,
   p_team1_name   text,
   p_team2_name   text,
-  p_name         text  default null,
   p_state        jsonb default '{}'::jsonb,
   p_replay_of    uuid  default null
 )
@@ -173,6 +174,16 @@ begin
     perform private.fail('invalid_categories');
   end if;
 
+  -- Game name is required (the app makes the host type it).
+  if char_length(btrim(coalesce(p_name, ''))) not between 1 and 60 then
+    perform private.fail('invalid_game_name');
+  end if;
+
+  if char_length(btrim(coalesce(p_team1_name, ''))) not between 1 and 40
+     or char_length(btrim(coalesce(p_team2_name, ''))) not between 1 and 40 then
+    perform private.fail('invalid_team_name');
+  end if;
+
   if p_state is null or jsonb_typeof(p_state) <> 'object' then
     perform private.fail('invalid_argument', 'p_state must be a JSON object');
   end if;
@@ -194,7 +205,7 @@ begin
   insert into public.games (user_id, name, team1_name, team2_name, is_free, state, replay_of)
   values (
     v_uid,
-    coalesce(nullif(btrim(p_name), ''), to_char(now() at time zone 'Africa/Cairo', 'YYYY-MM-DD')),
+    btrim(p_name),
     btrim(p_team1_name),
     btrim(p_team2_name),
     v_is_free,

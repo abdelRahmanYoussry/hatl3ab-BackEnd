@@ -34,6 +34,8 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Sign-up fields: first/last name, email, phone + country code (unique), birth date, password,
   terms. Email confirmation required. No SMS OTP for now. No minimum age.
 - Account deletion keeps purchases anonymized; email/phone hashes block a second free game.
+- Game name is required when creating a game (no server default). The user said "most likely",
+  so confirm before the mobile phase.
 
 ## Open questions (do not close them yourself)
 - `exhausted_category_policy`: `recycle_oldest` (default) vs `lock`.

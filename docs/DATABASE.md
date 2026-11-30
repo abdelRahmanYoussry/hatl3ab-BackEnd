@@ -48,7 +48,7 @@ erDiagram
 | `remaining_plays()` | anyone | "N plays left" for every category |
 | `get_preview(category_id)` | anyone | The "try it" question + answer |
 | `get_balance()` | user | `{ paid_games, free_games }` |
-| `start_game(category_ids, team1_name, team2_name, name?, state?, replay_of?)` | user | Uses the free game or 1 paid game, picks 36 unplayed questions, returns the full game **with answers** (works offline after this) |
+| `start_game(category_ids, name, team1_name, team2_name, state?, replay_of?)` | user | Uses the free game or 1 paid game, picks 36 unplayed questions, returns the full game **with answers** (works offline after this) |
 | `get_game(game_id)` | user | Reload a game (continue on another device). Free |
 | `save_game_progress(game_id, team1_score, team2_score, turn, state?, answers?, finish?)` | user | Sync the local game; `finish = true` ends it |
 | `admin_dashboard(from?, to?)` | admin | Users, games sold/played, revenue, top categories |
@@ -57,7 +57,8 @@ erDiagram
 | `credit_purchase(...)`, `refund_purchase(...)` | service role | Called only by the `verify-purchase` edge function |
 
 Errors come back as Postgres error `P0001` with a stable code as the message:
-`not_authenticated`, `forbidden`, `invalid_categories`, `insufficient_balance`,
+`not_authenticated`, `forbidden`, `invalid_categories`, `invalid_game_name` (required, 1–60),
+`invalid_team_name` (required, 1–40), `insufficient_balance`,
 `not_enough_questions`, `category_exhausted`, `invalid_replay`, `game_not_found`,
 `game_finished`, `negative_score_not_allowed`, `invalid_answers`, `preview_not_found`,
 `unknown_product`, `purchase_not_found`, `invalid_argument`.

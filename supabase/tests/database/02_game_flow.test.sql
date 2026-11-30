@@ -45,7 +45,7 @@ select ok(
 select ok(public.get_preview((tests.cats())[1]) ? 'answer_text', 'preview returns question and answer');
 
 -- ---- free game -----------------------------------------------------------
-insert into t values ('free', public.start_game(tests.cats(), 'Team 1', 'Team 2'));
+insert into t values ('free', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2'));
 
 select is((select (val #>> '{game,is_free}')::boolean from t where key = 'free'), true,
   'the first game is free');
@@ -60,14 +60,24 @@ select ok((select bool_and(r.remaining = 2) from public.remaining_plays() r),
   'the free game does not consume paid questions');
 
 select throws_ok(
-  $$select public.start_game(tests.cats(), 'Team 1', 'Team 2')$$,
+  $$select public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2')$$,
   'P0001', 'insufficient_balance',
   'no free game and no balance -> insufficient_balance');
 
 select throws_ok(
-  $$select public.start_game((tests.cats())[1:5], 'Team 1', 'Team 2')$$,
+  $$select public.start_game((tests.cats())[1:5], 'Game night', 'Team 1', 'Team 2')$$,
   'P0001', 'invalid_categories',
   'fewer than 6 categories is rejected');
+
+select throws_ok(
+  $$select public.start_game(tests.cats(), '   ', 'Team 1', 'Team 2')$$,
+  'P0001', 'invalid_game_name',
+  'the game name is required');
+
+select throws_ok(
+  $$select public.start_game(tests.cats(), 'Game night', '', 'Team 2')$$,
+  'P0001', 'invalid_team_name',
+  'team names are required');
 
 -- ---- purchase (edge function = service role) ------------------------------
 reset role;
@@ -88,7 +98,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
 
-insert into t values ('paid1', public.start_game(tests.cats(), 'Team 1', 'Team 2', 'Friday night'));
+insert into t values ('paid1', public.start_game(tests.cats(), 'Friday night', 'Team 1', 'Team 2'));
 
 select is((select (val #>> '{game,is_free}')::boolean from t where key = 'paid1'), false,
   'the second game is paid');
@@ -107,7 +117,7 @@ update public.user_question_history set played_at = now() - interval '1 day';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
 
-insert into t values ('paid2', public.start_game(tests.cats(), 'Team 1', 'Team 2'));
+insert into t values ('paid2', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2'));
 
 select is(
   (select count(*) from
@@ -121,7 +131,7 @@ select ok((select bool_and(r.remaining = 0) from public.remaining_plays() r
 
 -- ---- exhausted categories ----------------------------------------------------
 select lives_ok(
-  $$insert into t values ('paid3', public.start_game(tests.cats(), 'Team 1', 'Team 2'))$$,
+  $$insert into t values ('paid3', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2'))$$,
   'recycle_oldest policy: an exhausted category still starts');
 select is(
   (select count(*) from
@@ -138,7 +148,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
 
 select throws_ok(
-  $$select public.start_game(tests.cats(), 'Team 1', 'Team 2')$$,
+  $$select public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2')$$,
   'P0001', 'category_exhausted',
   'lock policy: an exhausted category cannot start');
 select is((public.get_balance() ->> 'paid_games')::int, 1,
