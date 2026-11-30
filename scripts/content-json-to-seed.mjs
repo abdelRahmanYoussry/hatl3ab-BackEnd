@@ -44,12 +44,12 @@ const content = JSON.parse(readFileSync(source, "utf8"));
 const sections = [];
 const categories = [];
 const questions = [];
-const answers = [];
 
 const addQuestion = (key, categoryId, kind, value, q) => {
   const id = uuidFrom(`question:${key}`);
-  questions.push(`(${sql(id)}, ${sql(categoryId)}, '${kind}', ${value ?? "null"}, ${sql(q.question.text)})`);
-  answers.push(`(${sql(id)}, ${sql(q.answer.text)})`);
+  questions.push(
+    `(${sql(id)}, ${sql(categoryId)}, '${kind}', ${value ?? "null"}, ${sql(q.question.text)}, ${sql(q.answer.text)})`,
+  );
 };
 
 content.sections.forEach((section, sIndex) => {
@@ -90,11 +90,8 @@ ${sections.join(",\n")};
 insert into public.categories (id, section_id, name_ar, description_ar, sort) values
 ${categories.join(",\n")};
 
-insert into public.questions (id, category_id, kind, value, question_text) values
+insert into public.questions (id, category_id, kind, value, question_text, answer_text) values
 ${questions.join(",\n")};
-
-insert into public.question_answers (question_id, answer_text) values
-${answers.join(",\n")};
 
 -- Store product ids are placeholders until the store products exist.
 insert into public.packages (games_count, ios_product_id, android_product_id, price_amount, currency, sort) values

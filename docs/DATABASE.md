@@ -10,7 +10,6 @@ erDiagram
   auth_users ||--|| profiles : "1:1 (trigger)"
   sections ||--o{ categories : has
   categories ||--o{ questions : has
-  questions ||--|| question_answers : "answer (admin only)"
   profiles ||--o{ games : plays
   games ||--|{ game_categories : "6 categories"
   games ||--|{ game_questions : "36 cells"
@@ -29,8 +28,7 @@ erDiagram
 | `profiles` | Name, phone (+country code, **unique**), birth date, role (`user`/`admin`) | Own row; can edit names only. Admins read all |
 | `app_settings` | Game numbers (6 categories, 200/400/600, free games, ...) as key/value | Everyone reads, admins write |
 | `sections`, `categories` | Content tree. Arabic names + optional English | Everyone reads active rows (works signed out), admins write |
-| `questions` | Question bank. `kind` = `paid` / `free` / `preview`; `value` = 200/400/600 | **Admins only.** Users get questions through RPCs |
-| `question_answers` | Answer text + media, 1:1 with `questions` | **Admins only** |
+| `questions` | Question bank **with its answer** (`answer_text` is required). `kind` = `paid` / `free` / `preview`; `value` = 200/400/600 | **Admins only.** Users get questions and answers through RPCs |
 | `games` | One game: names, scores, turn, status, `is_free`, `state` (app snapshot) | Own rows, read only. Written by RPCs |
 | `game_categories` | The 6 categories of a game, by position | Own, read only |
 | `game_questions` | The 36 cells: slot, question, value, `answered_by` | Own, read only |

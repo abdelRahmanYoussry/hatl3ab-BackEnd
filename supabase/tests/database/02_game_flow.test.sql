@@ -1,6 +1,7 @@
 -- Free game, balance, purchases, no-repeat picking, saving, and account deletion.
--- Uses the local seed: every category has 4 paid questions per tier
--- (= 2 plays) plus 2 free questions per tier and 1 preview.
+-- Self-contained: builds its own 6 categories, each with 4 paid questions per
+-- tier (= 2 plays), 2 free questions per tier and 1 preview. Needs only the
+-- packages from the seed.
 begin;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
@@ -12,9 +13,28 @@ create table tests.t (key text primary key, val jsonb);
 grant all on tests.t to anon, authenticated, service_role;
 set local search_path = tests, public, extensions;
 
+-- Test content: one section, 6 categories with a known number of questions.
+insert into public.sections (id, name_ar) values ('5ec00000-0000-4000-8000-000000000000', 'Test section');
+insert into public.categories (id, section_id, name_ar)
+select ('ca700000-0000-4000-8000-00000000000' || n)::uuid, '5ec00000-0000-4000-8000-000000000000', 'Test cat ' || n
+from generate_series(1, 6) n;
+
+insert into public.questions (category_id, kind, value, question_text, answer_text)
+select c.id, k.kind::public.question_kind, v.value, 'Q ' || k.kind || ' ' || v.value || ' #' || i, 'A' || i
+from public.categories c
+cross join (values (200), (400), (600)) v(value)
+cross join (values ('paid', 4), ('free', 2)) k(kind, cnt)
+cross join lateral generate_series(1, k.cnt) i
+where c.section_id = '5ec00000-0000-4000-8000-000000000000';
+
+insert into public.questions (category_id, kind, value, question_text, answer_text)
+select c.id, 'preview', null, 'Preview Q', 'Preview A'
+from public.categories c
+where c.section_id = '5ec00000-0000-4000-8000-000000000000';
+
 insert into t values ('cats', (
-  select to_jsonb(array_agg(id)) from (
-    select id from public.categories order by sort, name_ar limit 6) s));
+  select to_jsonb(array_agg(id order by name_ar)) from public.categories
+  where section_id = '5ec00000-0000-4000-8000-000000000000'));
 
 create function tests.cats() returns uuid[] language sql as $$
   select array(select jsonb_array_elements_text(val)::uuid from tests.t where key = 'cats')
@@ -39,8 +59,9 @@ select is(public.get_balance(), '{"paid_games": 0, "free_games": 1}'::jsonb,
   'a new account has one free game and no paid games');
 
 select ok(
-  (select bool_and(r.remaining = 2) from public.remaining_plays() r),
-  'every seeded category starts with 2 plays left');
+  (select bool_and(r.remaining = 2) from public.remaining_plays() r
+   where r.category_id = any (tests.cats())),
+  'every test category starts with 2 plays left');
 
 select ok(public.get_preview((tests.cats())[1]) ? 'answer_text', 'preview returns question and answer');
 
@@ -56,7 +77,8 @@ select ok((select bool_and(c ? 'answer_text' and c ->> 'answer_text' is not null
   'answers are sent with the game');
 select is(public.get_balance(), '{"paid_games": 0, "free_games": 0}'::jsonb,
   'the free game is used up');
-select ok((select bool_and(r.remaining = 2) from public.remaining_plays() r),
+select ok((select bool_and(r.remaining = 2) from public.remaining_plays() r
+           where r.category_id = any (tests.cats())),
   'the free game does not consume paid questions');
 
 select throws_ok(
@@ -206,8 +228,9 @@ select is((select count(*) from public.games where user_id = 'aaaaaaaa-aaaa-4aaa
   0::bigint, 'deleting the account deletes its games');
 select is((select count(*) from public.purchases where store_transaction_id = 'tx-1' and user_id is null),
   1::bigint, 'purchases are kept without the user');
-select is((select count(*) from private.free_game_claims), 1::bigint,
-  'the free-game claim survives the deletion');
+select is((select count(*) from private.free_game_claims
+           where email_hash = private.identity_hash('player@test.local') and user_id is null),
+  1::bigint, 'the free-game claim survives the deletion');
 
 -- Same email signs up again -> no second free game.
 insert into auth.users (id, email, raw_user_meta_data) values

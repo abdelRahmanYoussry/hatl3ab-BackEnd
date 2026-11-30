@@ -52,14 +52,33 @@ insert into auth.users (id, email, raw_user_meta_data) values (
     "birth_date":"1998-02-02","terms_accepted":true}');
 
 -- ---------------------------------------------------------------------------
+-- Content rules
+-- ---------------------------------------------------------------------------
+select throws_ok(
+  $$insert into public.questions (category_id, kind, value, question_text)
+    select id, 'paid', 200, 'No answer?' from public.categories limit 1$$,
+  '23502', null,
+  'a question cannot be saved without an answer');
+
+select throws_ok(
+  $$insert into public.questions (category_id, kind, value, question_text, answer_text)
+    select id, 'paid', 200, 'Blank answer?', '   ' from public.categories limit 1$$,
+  '23514', null,
+  'a blank answer is rejected');
+
+select lives_ok(
+  $$insert into public.questions (category_id, kind, value, question_text, answer_text)
+    select id, 'paid', 200, 'Q?', 'A' from public.categories limit 1$$,
+  'a question with an answer is saved');
+
+-- ---------------------------------------------------------------------------
 -- Signed out (anon)
 -- ---------------------------------------------------------------------------
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 
 select ok((select count(*) from public.categories) > 0, 'anon can browse categories');
-select is((select count(*) from public.questions),        0::bigint, 'anon cannot read questions');
-select is((select count(*) from public.question_answers), 0::bigint, 'anon cannot read answers');
+select is((select count(*) from public.questions),        0::bigint, 'anon cannot read questions or answers');
 select ok((select count(*) from public.packages) = 3,     'anon can read packages');
 select is((select count(*) from public.profiles),         0::bigint, 'anon cannot read profiles');
 
@@ -70,8 +89,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
 
-select is((select count(*) from public.questions),        0::bigint, 'users cannot read the question bank');
-select is((select count(*) from public.question_answers), 0::bigint, 'users cannot read answers');
+select is((select count(*) from public.questions),        0::bigint, 'users cannot read questions or answers');
 select is((select count(*) from public.profiles),         1::bigint, 'users see only their own profile');
 
 select lives_ok(
