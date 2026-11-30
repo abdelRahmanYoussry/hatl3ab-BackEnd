@@ -1,0 +1,18 @@
+{
+  "name": "hatl3ab-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Supabase backend (schema, RLS, RPCs, edge functions) for the Hatl3ab party trivia game",
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "db:lint": "supabase db lint",
+    "seed:build": "node scripts/content-json-to-seed.mjs",
+    "functions:serve": "supabase functions serve"
+  },
+  "devDependencies": {
+    "supabase": "3.2.0"
+  }
+}
