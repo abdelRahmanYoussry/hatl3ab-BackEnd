@@ -252,6 +252,14 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Forgot password: the email carries a 6-digit code (otp_length) that the user
+# types in the app, instead of a link. App flow:
+#   resetPasswordForEmail(email) -> verifyOTP(email, token, type: recovery)
+#   -> updateUser(password: newPassword)
+[auth.email.template.recovery]
+subject = "كود تغيير كلمة السر | Password reset code"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

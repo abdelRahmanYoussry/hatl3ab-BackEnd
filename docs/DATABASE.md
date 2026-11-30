@@ -72,7 +72,10 @@ Errors come back as Postgres error `P0001` with a stable code as the message:
 
 - **Sign-up:** `auth.signUp(email, password, data: { first_name, last_name, country_code, phone, birth_date, terms_accepted })`.
   A trigger creates the profile; bad data aborts the sign-up. No email confirmation in phase 1:
-  sign-up returns a session right away. Forgot password: `auth.resetPasswordForEmail(email)`.
+  sign-up returns a session right away.
+- **Forgot password (6-digit code, no link):** `auth.resetPasswordForEmail(email)` emails a code
+  (template `supabase/templates/recovery.html`, valid 1 hour) -> `auth.verifyOTP(email, token,
+  type: recovery)` returns a session -> `auth.updateUser(password)`.
   Phones are stored normalized: `+20` / `1001234567` (no leading zero).
 - **Free game:** a person gets `free_games_per_account` free games, tracked by email/phone hash,
   so deleting and re-creating the account does not give another one. Free games use the fixed
