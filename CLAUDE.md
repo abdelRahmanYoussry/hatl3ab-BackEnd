@@ -32,7 +32,8 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Answers are sent with `start_game` so a game survives losing the internet.
 - Provisional: a paid question counts as played when the game starts.
 - Sign-up fields: first/last name, email, phone + country code (unique), birth date, password,
-  terms. Email confirmation required. No SMS OTP for now. No minimum age.
+  terms. No email confirmation in phase 1 (decided 2026-11-30); forgot password works by email.
+  No SMS OTP for now. No minimum age.
 - Account deletion keeps purchases anonymized; email/phone hashes block a second free game.
 - Game name and team names are required (confirmed, even though spec v0.3 says optional).
 - The server validates helpers: 3 distinct picks per team from `available_helpers`; usage only

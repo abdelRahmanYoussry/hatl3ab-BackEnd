@@ -25,7 +25,7 @@ npm run db:start      # starts local Supabase in Docker (first time downloads im
 |---|---|
 | Studio (dashboard) | http://127.0.0.1:54323 |
 | API (for the app) | http://127.0.0.1:54321 |
-| Emails (confirmation links) | http://127.0.0.1:54324 |
+| Emails (password reset links) | http://127.0.0.1:54324 |
 
 ## Everyday commands
 
