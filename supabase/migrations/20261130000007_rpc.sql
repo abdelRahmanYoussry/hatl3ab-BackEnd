@@ -16,7 +16,6 @@
 create or replace function private.require_user()
 returns uuid
 language plpgsql
-stable
 set search_path = ''
 as $$
 declare
@@ -32,7 +31,6 @@ $$;
 create or replace function private.require_admin()
 returns uuid
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -156,7 +154,6 @@ declare
   v_game_id        uuid;
   v_cat            record;
   v_value          integer;
-  v_value_idx      integer;
   v_ids            uuid[];
   v_missing        integer;
 begin
@@ -315,7 +312,6 @@ $$;
 create or replace function public.get_game(p_game_id uuid)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -449,7 +445,6 @@ $$;
 create or replace function public.get_preview(p_category_id uuid)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -484,7 +479,6 @@ $$;
 create or replace function public.get_balance()
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -646,7 +640,6 @@ create or replace function public.admin_dashboard(
 )
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
