@@ -1,0 +1,214 @@
+-- Free game, balance, purchases, no-repeat picking, saving, and account deletion.
+-- Uses the local seed: every category has 4 paid questions per tier
+-- (= 2 plays) plus 2 free questions per tier and 1 preview.
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+-- Shared scratch space for values passed between roles (rolled back at the end).
+create schema tests;
+grant usage on schema tests to anon, authenticated, service_role;
+create table tests.t (key text primary key, val jsonb);
+grant all on tests.t to anon, authenticated, service_role;
+set local search_path = tests, public, extensions;
+
+insert into t values ('cats', (
+  select to_jsonb(array_agg(id)) from (
+    select id from public.categories order by sort, name_ar limit 6) s));
+
+create function tests.cats() returns uuid[] language sql as $$
+  select array(select jsonb_array_elements_text(val)::uuid from tests.t where key = 'cats')
+$$;
+grant execute on function tests.cats() to anon, authenticated, service_role;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'player@test.local',
+   '{"first_name":"Omar","last_name":"Samy","country_code":"+20","phone":"1001110000",
+     "birth_date":"1990-01-01","terms_accepted":true}'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'other@test.local',
+   '{"first_name":"Nour","last_name":"Ali","country_code":"+20","phone":"1002220000",
+     "birth_date":"1990-01-01","terms_accepted":true}');
+
+-- ===========================================================================
+-- Player A
+-- ===========================================================================
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+
+select is(public.get_balance(), '{"paid_games": 0, "free_games": 1}'::jsonb,
+  'a new account has one free game and no paid games');
+
+select ok(
+  (select bool_and(r.remaining = 2) from public.remaining_plays() r),
+  'every seeded category starts with 2 plays left');
+
+select ok(public.get_preview((tests.cats())[1]) ? 'answer_text', 'preview returns question and answer');
+
+-- ---- free game -----------------------------------------------------------
+insert into t values ('free', public.start_game(tests.cats(), 'Team 1', 'Team 2'));
+
+select is((select (val #>> '{game,is_free}')::boolean from t where key = 'free'), true,
+  'the first game is free');
+select is((select jsonb_array_length(val -> 'cells') from t where key = 'free'), 36,
+  'a game has 36 cells');
+select ok((select bool_and(c ? 'answer_text' and c ->> 'answer_text' is not null)
+           from t, jsonb_array_elements(val -> 'cells') c where key = 'free'),
+  'answers are sent with the game');
+select is(public.get_balance(), '{"paid_games": 0, "free_games": 0}'::jsonb,
+  'the free game is used up');
+select ok((select bool_and(r.remaining = 2) from public.remaining_plays() r),
+  'the free game does not consume paid questions');
+
+select throws_ok(
+  $$select public.start_game(tests.cats(), 'Team 1', 'Team 2')$$,
+  'P0001', 'insufficient_balance',
+  'no free game and no balance -> insufficient_balance');
+
+select throws_ok(
+  $$select public.start_game((tests.cats())[1:5], 'Team 1', 'Team 2')$$,
+  'P0001', 'invalid_categories',
+  'fewer than 6 categories is rejected');
+
+-- ---- purchase (edge function = service role) ------------------------------
+reset role;
+set local role service_role;
+
+select is(
+  (public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'hatl3ab.games.3', 'tx-1') ->> 'balance')::int,
+  3, 'a verified 3-games purchase adds 3 games');
+select is(
+  (public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'hatl3ab.games.3', 'tx-1') ->> 'credited')::boolean,
+  false, 'the same store transaction is never credited twice');
+select throws_ok(
+  $$select public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'nope', 'tx-2')$$,
+  'P0001', 'unknown_product', 'unknown products are rejected');
+
+-- ---- paid games, no repeats ------------------------------------------------
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+
+insert into t values ('paid1', public.start_game(tests.cats(), 'Team 1', 'Team 2', 'Friday night'));
+
+select is((select (val #>> '{game,is_free}')::boolean from t where key = 'paid1'), false,
+  'the second game is paid');
+select is((select val #>> '{game,name}' from t where key = 'paid1'), 'Friday night',
+  'the game keeps its name');
+select is((public.get_balance() ->> 'paid_games')::int, 2, 'starting a paid game costs 1');
+select is((select count(*) from public.user_question_history), 36::bigint,
+  'the 36 paid questions are recorded as played');
+select ok((select bool_and(r.remaining = 1) from public.remaining_plays() r
+           where r.category_id = any (tests.cats())),
+  'played categories drop to 1 play left');
+
+-- Everything in a test shares one now(); age game 1 so "oldest" is well defined.
+reset role;
+update public.user_question_history set played_at = now() - interval '1 day';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+
+insert into t values ('paid2', public.start_game(tests.cats(), 'Team 1', 'Team 2'));
+
+select is(
+  (select count(*) from
+     (select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid1'
+      intersect
+      select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid2') x),
+  0::bigint, 'the next game has no repeated questions');
+select ok((select bool_and(r.remaining = 0) from public.remaining_plays() r
+           where r.category_id = any (tests.cats())),
+  'categories now show 0 plays left');
+
+-- ---- exhausted categories ----------------------------------------------------
+select lives_ok(
+  $$insert into t values ('paid3', public.start_game(tests.cats(), 'Team 1', 'Team 2'))$$,
+  'recycle_oldest policy: an exhausted category still starts');
+select is(
+  (select count(*) from
+     (select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid1'
+      intersect
+      select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid3') x),
+  36::bigint, 'recycling reuses the questions played longest ago');
+
+reset role;
+update public.app_settings set value = '"lock"' where key = 'exhausted_category_policy';
+insert into public.balance_ledger (user_id, delta, reason)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 'admin');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+
+select throws_ok(
+  $$select public.start_game(tests.cats(), 'Team 1', 'Team 2')$$,
+  'P0001', 'category_exhausted',
+  'lock policy: an exhausted category cannot start');
+select is((public.get_balance() ->> 'paid_games')::int, 1,
+  'a failed start does not charge the balance');
+
+-- ---- saving progress -------------------------------------------------------------
+insert into t values ('gid', (select val #> '{game,id}' from t where key = 'paid1'));
+
+select lives_ok(
+  $$select public.save_game_progress(
+      (select (val #>> '{}')::uuid from t where key = 'gid'),
+      600, -200, 'team2', '{"helpers":{}}',
+      '[{"slot":0,"answered_by":"team1"},{"slot":1,"answered_by":"nobody"}]')$$,
+  'progress is saved');
+select is(
+  (select team1_score || '/' || team2_score || '/' || turn from public.games
+   where id = (select (val #>> '{}')::uuid from t where key = 'gid')),
+  '600/-200/team2', 'scores (negative allowed) and turn are stored');
+select is(
+  (select count(*) from public.game_questions
+   where game_id = (select (val #>> '{}')::uuid from t where key = 'gid') and answered_by is not null),
+  2::bigint, 'answered slots are stored');
+select throws_ok(
+  $$select public.save_game_progress(
+      (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1', null,
+      '[{"slot":0,"answered_by":"everyone"}]')$$,
+  'P0001', 'invalid_answers', 'unknown answered_by values are rejected');
+
+select lives_ok(
+  $$select public.save_game_progress(
+      (select (val #>> '{}')::uuid from t where key = 'gid'), 600, -200, 'team2', null, '[]', true)$$,
+  'the game can be finished');
+select throws_ok(
+  $$select public.save_game_progress(
+      (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1')$$,
+  'P0001', 'game_finished', 'a finished game cannot be changed');
+
+-- ===========================================================================
+-- Player B cannot touch A's games
+-- ===========================================================================
+set local request.jwt.claims = '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}';
+
+select is((select count(*) from public.games), 0::bigint, 'users do not see other users'' games');
+select throws_ok(
+  $$select public.get_game((select (val #>> '{}')::uuid from t where key = 'gid'))$$,
+  'P0001', 'game_not_found', 'users cannot load other users'' games');
+
+-- ===========================================================================
+-- Account deletion (what the delete-account edge function triggers)
+-- ===========================================================================
+reset role;
+delete from auth.users where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+select is((select count(*) from public.games where user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+  0::bigint, 'deleting the account deletes its games');
+select is((select count(*) from public.purchases where store_transaction_id = 'tx-1' and user_id is null),
+  1::bigint, 'purchases are kept without the user');
+select is((select count(*) from private.free_game_claims), 1::bigint,
+  'the free-game claim survives the deletion');
+
+-- Same email signs up again -> no second free game.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'player@test.local',
+   '{"first_name":"Omar","last_name":"Samy","country_code":"+20","phone":"1009990000",
+     "birth_date":"1990-01-01","terms_accepted":true}');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated"}';
+
+select is(public.get_balance(), '{"paid_games": 0, "free_games": 0}'::jsonb,
+  'a re-created account gets no second free game');
+
+select * from finish();
+rollback;
