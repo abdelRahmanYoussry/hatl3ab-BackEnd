@@ -29,7 +29,7 @@ erDiagram
 | `app_settings` | Game numbers (6 categories, 200/400/600, free games, ...) as key/value | Everyone reads, admins write |
 | `sections`, `categories` | Content tree. Arabic names + optional English | Everyone reads active rows (works signed out), admins write |
 | `questions` | Question bank **with its answer** (`answer_text` is required). `kind` = `paid` / `free` / `preview`; `value` = 200/400/600 | **Admins only.** Users get questions and answers through RPCs |
-| `games` | One game: names, scores, turn, status, `is_free`, `state` (app snapshot) | Own rows, read only. Written by RPCs |
+| `games` | One game: names, scores, turn, status, `is_free`, picked helpers (`team1_helpers`, `team2_helpers`), used helpers (`team*_used_helpers`), armed ambush (`pending_ambush`), `state` (app snapshot) | Own rows, read only. Written by RPCs |
 | `game_categories` | The 6 categories of a game, by position | Own, read only |
 | `game_questions` | The 36 cells: slot, question, value, `answered_by` | Own, read only |
 | `user_question_history` | Paid questions a user has received (prevents repeats) | Own, read only |
@@ -46,9 +46,9 @@ erDiagram
 | `remaining_plays()` | anyone | "N plays left" for every category |
 | `get_preview(category_id)` | anyone | The "try it" question + answer |
 | `get_balance()` | user | `{ paid_games, free_games }` |
-| `start_game(category_ids, name, team1_name, team2_name, state?, replay_of?)` | user | Uses the free game or 1 paid game, picks 36 unplayed questions, returns the full game **with answers** (works offline after this) |
+| `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 unplayed questions, sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
 | `get_game(game_id)` | user | Reload a game (continue on another device). Free |
-| `save_game_progress(game_id, team1_score, team2_score, turn, state?, answers?, finish?)` | user | Sync the local game; `finish = true` ends it |
+| `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it |
 | `admin_dashboard(from?, to?)` | admin | Users, games sold/played, revenue, top categories |
 | `admin_adjust_balance(user_id, delta, note?)` | admin | Give/take games |
 | `admin_set_role(user_id, role)` | admin | Make/remove admins |
@@ -56,7 +56,7 @@ erDiagram
 
 Errors come back as Postgres error `P0001` with a stable code as the message:
 `not_authenticated`, `forbidden`, `invalid_categories`, `invalid_game_name` (required, 1–60),
-`invalid_team_name` (required, 1–40), `insufficient_balance`,
+`invalid_team_name` (required, 1–40), `invalid_helpers`, `invalid_helper_usage`, `insufficient_balance`,
 `not_enough_questions`, `category_exhausted`, `invalid_replay`, `game_not_found`,
 `game_finished`, `negative_score_not_allowed`, `invalid_answers`, `preview_not_found`,
 `unknown_product`, `purchase_not_found`, `invalid_argument`.

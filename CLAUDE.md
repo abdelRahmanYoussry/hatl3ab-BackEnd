@@ -34,8 +34,15 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Sign-up fields: first/last name, email, phone + country code (unique), birth date, password,
   terms. Email confirmation required. No SMS OTP for now. No minimum age.
 - Account deletion keeps purchases anonymized; email/phone hashes block a second free game.
-- Game name is required when creating a game (no server default). The user said "most likely",
-  so confirm before the mobile phase.
+- Game name and team names are required (confirmed, even though spec v0.3 says optional).
+- The server validates helpers: 3 distinct picks per team from `available_helpers`; usage only
+  from own picks, once each, never un-used; the armed ambush is `games.pending_ambush`.
+- "Play again" (`replay_of`) is always a paid game. The first turn comes from `starting_team`.
+
+## Working style (from 2026-11-30)
+- Work task by task; stop after each task and wait for approval.
+- Every DB change = a new migration + pgTAP tests, then run all tests.
+- No Claude attribution in commits, PRs or comments.
 
 ## Open questions (do not close them yourself)
 - `exhausted_category_policy`: `recycle_oldest` (default) vs `lock`.

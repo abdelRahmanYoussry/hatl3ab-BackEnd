@@ -41,6 +41,11 @@ create function tests.cats() returns uuid[] language sql as $$
 $$;
 grant execute on function tests.cats() to anon, authenticated, service_role;
 
+-- Helper picks used by every game in this file.
+create function tests.h1() returns text[] language sql as $$ select array['callFriend', 'ambush', 'twoAnswers'] $$;
+create function tests.h2() returns text[] language sql as $$ select array['benchPlayer', 'bounceBack', 'callFriend'] $$;
+grant execute on function tests.h1(), tests.h2() to anon, authenticated, service_role;
+
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'player@test.local',
    '{"first_name":"Omar","last_name":"Samy","country_code":"+20","phone":"1001110000",
@@ -66,7 +71,7 @@ select ok(
 select ok(public.get_preview((tests.cats())[1]) ? 'answer_text', 'preview returns question and answer');
 
 -- ---- free game -----------------------------------------------------------
-insert into t values ('free', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2'));
+insert into t values ('free', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2()));
 
 select is((select (val #>> '{game,is_free}')::boolean from t where key = 'free'), true,
   'the first game is free');
@@ -82,22 +87,22 @@ select ok((select bool_and(r.remaining = 2) from public.remaining_plays() r
   'the free game does not consume paid questions');
 
 select throws_ok(
-  $$select public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2')$$,
+  $$select public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2())$$,
   'P0001', 'insufficient_balance',
   'no free game and no balance -> insufficient_balance');
 
 select throws_ok(
-  $$select public.start_game((tests.cats())[1:5], 'Game night', 'Team 1', 'Team 2')$$,
+  $$select public.start_game((tests.cats())[1:5], 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2())$$,
   'P0001', 'invalid_categories',
   'fewer than 6 categories is rejected');
 
 select throws_ok(
-  $$select public.start_game(tests.cats(), '   ', 'Team 1', 'Team 2')$$,
+  $$select public.start_game(tests.cats(), '   ', 'Team 1', 'Team 2', tests.h1(), tests.h2())$$,
   'P0001', 'invalid_game_name',
   'the game name is required');
 
 select throws_ok(
-  $$select public.start_game(tests.cats(), 'Game night', '', 'Team 2')$$,
+  $$select public.start_game(tests.cats(), 'Game night', '', 'Team 2', tests.h1(), tests.h2())$$,
   'P0001', 'invalid_team_name',
   'team names are required');
 
@@ -120,7 +125,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
 
-insert into t values ('paid1', public.start_game(tests.cats(), 'Friday night', 'Team 1', 'Team 2'));
+insert into t values ('paid1', public.start_game(tests.cats(), 'Friday night', 'Team 1', 'Team 2', tests.h1(), tests.h2()));
 
 select is((select (val #>> '{game,is_free}')::boolean from t where key = 'paid1'), false,
   'the second game is paid');
@@ -139,7 +144,7 @@ update public.user_question_history set played_at = now() - interval '1 day';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
 
-insert into t values ('paid2', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2'));
+insert into t values ('paid2', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2()));
 
 select is(
   (select count(*) from
@@ -153,7 +158,7 @@ select ok((select bool_and(r.remaining = 0) from public.remaining_plays() r
 
 -- ---- exhausted categories ----------------------------------------------------
 select lives_ok(
-  $$insert into t values ('paid3', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2'))$$,
+  $$insert into t values ('paid3', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2()))$$,
   'recycle_oldest policy: an exhausted category still starts');
 select is(
   (select count(*) from
@@ -170,7 +175,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
 
 select throws_ok(
-  $$select public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2')$$,
+  $$select public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2())$$,
   'P0001', 'category_exhausted',
   'lock policy: an exhausted category cannot start');
 select is((public.get_balance() ->> 'paid_games')::int, 1,
@@ -182,7 +187,7 @@ insert into t values ('gid', (select val #> '{game,id}' from t where key = 'paid
 select lives_ok(
   $$select public.save_game_progress(
       (select (val #>> '{}')::uuid from t where key = 'gid'),
-      600, -200, 'team2', '{"helpers":{}}',
+      600, -200, 'team2', '{}', '{}', null, '{"phase":"board"}',
       '[{"slot":0,"answered_by":"team1"},{"slot":1,"answered_by":"nobody"}]')$$,
   'progress is saved');
 select is(
@@ -195,17 +200,17 @@ select is(
   2::bigint, 'answered slots are stored');
 select throws_ok(
   $$select public.save_game_progress(
-      (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1', null,
+      (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1', '{}', '{}', null, null,
       '[{"slot":0,"answered_by":"everyone"}]')$$,
   'P0001', 'invalid_answers', 'unknown answered_by values are rejected');
 
 select lives_ok(
   $$select public.save_game_progress(
-      (select (val #>> '{}')::uuid from t where key = 'gid'), 600, -200, 'team2', null, '[]', true)$$,
+      (select (val #>> '{}')::uuid from t where key = 'gid'), 600, -200, 'team2', '{}', '{}', null, null, '[]', true)$$,
   'the game can be finished');
 select throws_ok(
   $$select public.save_game_progress(
-      (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1')$$,
+      (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1', '{}', '{}', null)$$,
   'P0001', 'game_finished', 'a finished game cannot be changed');
 
 -- ===========================================================================
