@@ -4,7 +4,8 @@ Supabase backend for **Hatl3ab (هتلعب)**, a two-team party trivia game (Flu
 Database schema, security rules (RLS), server functions (RPCs) and edge functions live here.
 
 See [docs/DATABASE.md](docs/DATABASE.md) for the tables, functions and rules, and
-[docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md) for managing content from Google Sheets.
+[docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md) for managing content from Google Sheets, and
+[docs/CLOUD_SETUP.md](docs/CLOUD_SETUP.md) for creating the Supabase Cloud project.
 
 ## Requirements
 
