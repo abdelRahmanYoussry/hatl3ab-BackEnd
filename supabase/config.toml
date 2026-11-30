@@ -405,8 +405,14 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
-# [edge_runtime.secrets]
-# secret_key = "env(SECRET_VALUE)"
+# Local values come from supabase/.env (git-ignored, see supabase/.env.example).
+# On the cloud project set them with: npx supabase secrets set NAME=value
+[edge_runtime.secrets]
+CONTENT_PUBLISH_SECRET = "env(CONTENT_PUBLISH_SECRET)"
+
+# The Google Sheet has no Supabase user; it authenticates with a shared secret.
+[functions.content-publish]
+verify_jwt = false
 
 [analytics]
 enabled = true
