@@ -89,3 +89,15 @@ Errors come back as Postgres error `P0001` with a stable code as the message:
   signed URLs, allowed only for questions in the user's own games and preview questions.
 - **Note on hashes:** phone numbers are a small space, so a phone hash could be brute-forced by
   someone with database access. They are only used inside the private schema.
+
+## Content publishing (Google Sheet)
+
+The client edits content in a Google Sheet; see [GOOGLE_SHEETS.md](GOOGLE_SHEETS.md).
+
+| Piece | What |
+|---|---|
+| `code` columns | `SEC-0001` / `CAT-0001` / `Q-00001` on sections, categories, questions (unique). The sheet upserts by code |
+| `private.media_files` | Which Drive file / link (and version) was copied to which Storage object, so it uploads once |
+| `content_media_plan(items)` | Service role only. Storage path per media reference + whether it still needs uploading |
+| `content_publish(payload)` | Service role only. Upserts by code, Arabic error per bad row, never deletes, keeps a played question's category / kind / value |
+| `content-publish` edge function | Called by the sheet with header `x-publish-secret` (= `CONTENT_PUBLISH_SECRET`); JWT check is off for it |

@@ -26,6 +26,7 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
   with `private.require_user()` / `private.require_admin()`, fail with `private.fail('<code>')`.
 - Execute on public functions is revoked by default; grant each RPC explicitly.
 - Game numbers live in `public.app_settings`, not hard-coded.
+- Content comes from the client's Google Sheet (google-sheets/Code.gs -> content-publish -> content_publish). Never delete content rows; hide with is_active.
 
 ## Decisions (2026-11-30)
 - Local Supabase in Docker first; cloud later, in an organization that can be handed to the client.
