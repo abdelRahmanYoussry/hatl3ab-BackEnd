@@ -56,8 +56,9 @@ npx supabase link --project-ref <ref>
 
 ### 7) الداتابيز (الـ Migrations)
 ```powershell
-npx supabase db push --include-seed
+npx supabase db push --remote --include-seed
 ```
+- ⚠️ **لازم `--remote`**: نسخة الـ CLI دي بتشتغل على الـ Local لو مااتكتبش.
 - بيعمل كل الجداول والـ Functions والـ RLS والـ Storage.
 - `--include-seed` **في مشروع الـ Dev بس**، عشان يحط الداتا التجريبية. **في الإنتاج نشيلها.**
 
@@ -71,16 +72,19 @@ npx supabase config push
   - كلمة السر 8 حروف على الأقل وفيها أرقام وحروف.
   - **إيميل «نسيت كلمة السر» بكود 6 أرقام.**
 - `config diff` بيوريك هيتغير إيه قبل ما يتغير.
+- ⚠️ **قالب إيميل «نسيت كلمة السر»** مش بيترفع غير لما يبقى فيه **SMTP خاص** (أو خطة Pro). ولحد ما ده يحصل، `config push` بيفشل كله. فاحنا رفعنا باقي الإعدادات من نسخة من `config.toml` من غير قسم `[auth.email.template.recovery]`:
+  `npx supabase config push --workdir <فولدر فيه supabase/config.toml من غير القالب> --remote=<ref>`
+  وبعد ما الـ SMTP يتظبط، `config push` العادي هيشتغل.
 
 ### 9) الـ Edge Functions
 ```powershell
-npx supabase functions deploy
+npx supabase functions deploy --remote
 ```
 بيرفع: `delete-account`، و`content-publish`، و`verify-purchase` (لسه مش مكتمل).
 
 ### 10) كلمة سر النشر بتاعة الشيت
 ```powershell
-npx supabase secrets set CONTENT_PUBLISH_SECRET=<long-random-string>
+npx supabase secrets set --remote CONTENT_PUBLISH_SECRET=<long-random-string>
 ```
 - **اعمل واحدة جديدة لكل مشروع.**
 - احفظها، عشان دي اللي هتتحط في «إعدادات الاتصال» في الشيت.
@@ -97,5 +101,37 @@ npx supabase secrets set CONTENT_PUBLISH_SECRET=<long-random-string>
 ## ⚠️ ملاحظات
 - **الإيميلات:** الـ SMTP اللي جاي مع Supabase مجاني، بس **بيبعت لأعضاء الـ Organization بس**، وبحد أقصى قليل في الساعة. فده كفاية للتجربة. **وقبل الإطلاق لازم SMTP حقيقي** (زي Resend)، وده بيتظبط في Authentication ← SMTP.
 - **المشروع المجاني** بيقف (Pause) لو مااتستخدمش أسبوع، وبيرجع من الداشبورد بدوسة.
-- **أي تعديل في الداتابيز بعد كده:** Migration جديدة، وبعدها `npx supabase db push` (من غير `--include-seed` بعد أول مرة).
+- **أي تعديل في الداتابيز بعد كده:** Migration جديدة، وبعدها `npx supabase db push --remote` (من غير `--include-seed` بعد أول مرة).
 - **مفاتيح التطبيق:** هتلاقيها في Project Settings ← API، وهما **Project URL** و**anon public key**. ودول بس اللي بيتحطوا في الموبايل. **أما `service_role` فممنوع يتحط في الموبايل أو الشيت.**
+
+---
+
+## الـ Life Cycle: من جهازك للإنتاج
+
+```
+جهازك (Local Docker)  ←  hatl3ab-dev (Cloud)  ←  hatl3ab-prod (Cloud، ملك العميل)
+```
+
+| المرحلة | إيه اللي بيحصل | مين بيستخدمها |
+|---|---|---|
+| **Local** | أي تعديل = Migration جديدة، و`npm run db:reset`، و`npm run db:test` | المطوّرين |
+| **Dev** | `db push --remote` بعد ما الـ Tests تعدّي. وفيه داتا تجريبية | نسخة الـ Debug من الموبايل، وشيت التجربة |
+| **Prod** | **نفس الـ Migrations بالظبط**، **من غير Seed**. والمحتوى من شيت العميل بس | نسخة المتجر من التطبيق |
+
+- **ممنوع تعديل يدوي في داشبورد الـ Prod.** أي تعديل بيمشي: Migration ← Local ← Dev ← Prod.
+- **الموبايل فيه Flavor لـ dev وFlavor لـ prod**، وكل واحد بالـ URL والـ anon key بتوع مشروعه. **و`service_role` ممنوع في الموبايل.**
+- **كل مشروع ليه شيت محتوى وكلمة سر نشر مختلفة.**
+
+### قبل إطلاق الـ Prod
+1. **خطة Pro**: المشروع المجاني بيقف لو مااتستخدمش أسبوع، ومفيهوش Backups يومية.
+2. **SMTP حقيقي** (زي Resend) عشان إيميلات «نسيت كلمة السر» توصل لأي حد، وعشان قالب الكود يترفع.
+3. **الـ Organization ملك العميل** من الأول، والمطوّر جواها بدور Developer.
+
+## مشروع الـ Dev الحالي
+| الحاجة | القيمة |
+|---|---|
+| الاسم | `hatl3ab-dev` في Organization `Hatl3ab` (Free) |
+| Region | South Asia (Mumbai) `ap-south-1` |
+| URL | `https://dtyqroezsxgozmipbbmv.supabase.co` |
+| كلمة سر النشر | محفوظة محليًا في `supabase/.env.cloud` (مش بتترفع على GitHub) |
+| اللي ناقص | قالب إيميل الكود (محتاج SMTP) |
