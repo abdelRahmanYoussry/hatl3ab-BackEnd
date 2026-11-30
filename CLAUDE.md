@@ -46,6 +46,10 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Work task by task; stop after each task and wait for approval.
 - Every DB change = a new migration + pgTAP tests, then run all tests.
 - No Claude attribution in commits, PRs or comments.
+- **At the end of every task, update `STATUS.md`** (in Egyptian Arabic): what is done, decisions,
+  what is missing, open questions, next step, and the "last updated" date. It is the single source
+  of truth that the claude.ai Project «هتلعب» syncs from GitHub, so every chat (phone, web,
+  design) knows where the project stands. Remind the user to push and press Sync in the Project.
 
 ## Open questions (do not close them yourself)
 - `exhausted_category_policy`: `recycle_oldest` (default) vs `lock`.
