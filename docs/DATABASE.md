@@ -101,3 +101,4 @@ The client edits content in a Google Sheet; see [GOOGLE_SHEETS.md](GOOGLE_SHEETS
 | `content_media_plan(items)` | Service role only. Storage path per media reference + whether it still needs uploading |
 | `content_publish(payload)` | Service role only. Upserts by code, Arabic error per bad row, never deletes, keeps a played question's category / kind / value |
 | `content-publish` edge function | Called by the sheet with header `x-publish-secret` (= `CONTENT_PUBLISH_SECRET`); JWT check is off for it |
+| Size limits (0012) | `app_settings.media_max_bytes` (category image 500 KB, image 2 MB, audio 5 MB, video 15 MB). `content_media_plan` rejects a file over the limit by the `size` the sheet sends and returns `max_bytes`; `content_publish` rejects an uploaded object over the limit; buckets cap at 500 KB / 15 MB |

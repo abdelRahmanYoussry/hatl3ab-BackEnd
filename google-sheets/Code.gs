@@ -47,7 +47,9 @@ var KINDS = { 'مدفوع': 'paid', 'مجاني': 'free', 'تجريبي': 'previ
 var POINT_VALUES = ['200', '400', '600'];      // must match app_settings.point_values
 var MAX_ROWS = 3000;                            // rows prepared with dropdowns
 var MB = 1024 * 1024;
-var LIMITS = { image: 5 * MB, video: 50 * MB, audio: 50 * MB };
+// Size limits come from the server (app_settings.media_max_bytes, returned by
+// the media plan as max_bytes): category image 500 KB, image 2 MB, audio 5 MB,
+// video 15 MB.
 var EXT_TYPE = { jpg: 'image', jpeg: 'image', png: 'image', webp: 'image', mp4: 'video',
   mp3: 'audio', m4a: 'audio', aac: 'audio' };
 var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
@@ -442,7 +444,7 @@ function uploadMedia_(data, base, secret) {
     var key = parsed.source + '|' + parsed.version + '|' + bucket;
     if (!refs[key]) {
       refs[key] = {
-        item: { source: parsed.source, version: parsed.version, bucket: bucket, ext: parsed.ext },
+        item: { source: parsed.source, version: parsed.version, bucket: bucket, ext: parsed.ext, size: parsed.size },
         size: parsed.size, blob: parsed.blob, rows: [],
       };
     }
@@ -473,13 +475,12 @@ function uploadMedia_(data, base, secret) {
       if (!planned.needs_upload) return;
 
       try {
-        var limit = LIMITS[planned.media_type];
-        if (ref.size !== null && ref.size > limit) {
-          return fail('الملف أكبر من ' + Math.round(limit / MB) + ' ميجا');
-        }
+        // Drive files were already checked by the server (their size is known);
+        // plain links are checked here, after downloading.
         var blob = ref.blob();
-        if (blob.getBytes().length > limit) {
-          return fail('الملف أكبر من ' + Math.round(limit / MB) + ' ميجا');
+        var size = blob.getBytes().length;
+        if (planned.max_bytes && size > planned.max_bytes) {
+          return fail(tooBigMessage_(ref.item.bucket, planned.media_type, size, planned.max_bytes));
         }
         var res = UrlFetchApp.fetch(base + planned.upload_url, {
           method: 'put',
@@ -543,6 +544,21 @@ function parseMediaLink_(link) {
       return res.getBlob();
     },
   };
+}
+
+// Same wording as the server's private.media_size_error.
+function tooBigMessage_(bucket, mediaType, size, maxBytes) {
+  var what = bucket === 'category-images' ? 'صورة الفئة'
+    : mediaType === 'image' ? 'الصورة'
+    : mediaType === 'audio' ? 'الصوت' : 'الفيديو';
+  return 'حجم ' + what + ' ' + sizeText_(size) + '، والحد الأقصى ' + sizeText_(maxBytes)
+    + '. صغّره وانشر تاني (الطريقة في دليل الشيت)';
+}
+
+// 1572864 -> '1.5 ميجا', 800000 -> '782 كيلو'.
+function sizeText_(bytes) {
+  if (bytes >= MB) return String(Math.round(bytes / MB * 10) / 10) + ' ميجا';
+  return String(Math.ceil(bytes / 1024)) + ' كيلو';
 }
 
 function extOf_(name) {
