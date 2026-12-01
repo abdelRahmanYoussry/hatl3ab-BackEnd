@@ -45,7 +45,7 @@ erDiagram
 | `is_phone_available(country_code, phone)` | anyone | Sign-up form check |
 | `remaining_plays()` | anyone | "N plays left" for every category |
 | `get_preview(category_id)` | anyone | The "try it" question + answer |
-| `get_balance()` | user | `{ paid_games, free_games }` |
+| `get_balance()` | user | `{ paid_games, free_games }`. `paid_games` can be **negative** after a refund of games already played (0013); the app shows it as games owed |
 | `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 unplayed questions, sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
 | `get_game(game_id)` | user | Reload a game (continue on another device). Free |
 | `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it |

@@ -60,6 +60,7 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 
 ## Open questions (do not close them yourself)
 - SMTP provider for production emails (client's choice and subscription).
+- Refunds: remove all games of the refunded pack (current, balance may go negative; provisional) vs only unplayed ones.
 - "10 seconds for the other team" button; final helper names; mini games; online mode.
 
 ## Commands
