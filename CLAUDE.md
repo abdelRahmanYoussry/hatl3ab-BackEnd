@@ -51,10 +51,16 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
   of truth that the claude.ai Project «هتلعب» syncs from GitHub, so every chat (phone, web,
   design) knows where the project stands. Remind the user to push and press Sync in the Project.
 
+## Decided 2026-12-01
+- Numbers are Western digits (200). The whole app is landscape, phones included.
+- Manual score adjust in steps of 100 (`score_step`).
+- `exhausted_category_policy` stays `recycle_oldest`.
+- A question counts as played when the game starts.
+- Password policy stays min 8, letters + digits.
+
 ## Open questions (do not close them yourself)
-- `exhausted_category_policy`: `recycle_oldest` (default) vs `lock`.
-- When exactly a question counts as played (start vs opened).
-- Password policy (currently min 8, letters + digits) and the SMTP provider for production emails.
+- SMTP provider for production emails (client's choice and subscription).
+- "10 seconds for the other team" button; final helper names; mini games; online mode.
 
 ## Commands
 ```powershell
