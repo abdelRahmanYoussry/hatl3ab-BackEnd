@@ -67,7 +67,11 @@
   - إنشاء الجيم: شاشة فئات وBottom Sheets.
   - مفيش Google أو Apple Login.
   - «العب تاني» = جيم جديد.
-- **لسه مش متوصل بـ Supabase.** التوصيل هيبقى بـ Repository جديد بدل الـ JSON، والشاشات مش هتتغير.
+- **طبقة Supabase (Branch اسمه `feature/supabase-layer`):**
+  - ✅ **خطوة 1:** مكتبة `supabase_flutter` اتضافت. والـ URL والـ Key في `env/dev.json` (متجاهل من Git)، ومعاه `env/example.json`. وSupabase بيشتغل أول ما التطبيق يفتح لو الملف موجود، ولو مش موجود التطبيق بيكمل أوفلاين زي الأول.
+  - التشغيل: `flutter run --dart-define-from-file=env/dev.json`.
+  - الجاي: رسايل الأخطاء، وبعدها `AccountRepo` و`CatalogRepo` و`OnlineGamesRepo`، والـ Tests.
+  - الشاشات لسه على الـ Repos القديمة (JSON)، ومش هتتوصل غير لما التصميم يخلص.
 - **بقى فيه حاجات جديدة لازم تتبعت:**
   - `start_game`: `p_team1_helpers` و`p_team2_helpers`.
   - `save_game_progress`: المساعدات المستخدمة و`p_pending_ambush`.
