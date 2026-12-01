@@ -70,7 +70,9 @@
 - **طبقة Supabase (Branch اسمه `feature/supabase-layer`):**
   - ✅ **خطوة 1:** مكتبة `supabase_flutter` اتضافت. والـ URL والـ Key في `env/dev.json` (متجاهل من Git)، ومعاه `env/example.json`. وSupabase بيشتغل أول ما التطبيق يفتح لو الملف موجود، ولو مش موجود التطبيق بيكمل أوفلاين زي الأول.
   - التشغيل: `flutter run --dart-define-from-file=env/dev.json`.
-  - الجاي: رسايل الأخطاء، وبعدها `AccountRepo` و`CatalogRepo` و`OnlineGamesRepo`، والـ Tests.
+  - ✅ **خطوة 2:** كل كود خطأ من السيرفر ومن تسجيل الدخول (زي الرصيد خلص، والمساعدات غلط، والإيميل متسجل، والكود انتهى) بقى ليه رسالة عربي وإنجليزي. ومعاه 14 Test (الموبايل كله: 70 Test عدّوا).
+  - ملحوظة: لو التسجيل وقع جوه الداتابيز (رقم متكرر مثلًا)، Supabase بيخبّي السبب. عشان كده التطبيق لازم يتأكد من الرقم بـ `is_phone_available` قبل التسجيل.
+  - الجاي: `AccountRepo`، وبعده `CatalogRepo` و`OnlineGamesRepo`، والـ Tests.
   - الشاشات لسه على الـ Repos القديمة (JSON)، ومش هتتوصل غير لما التصميم يخلص.
 - **بقى فيه حاجات جديدة لازم تتبعت:**
   - `start_game`: `p_team1_helpers` و`p_team2_helpers`.
