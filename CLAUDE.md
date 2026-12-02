@@ -73,4 +73,5 @@ npm run db:start
 npm run db:reset
 npm run db:test
 npm run fn:test
+npm run demo:publish -- local   # demo content (test data only, codes 9xxx)
 ```

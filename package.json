@@ -11,9 +11,10 @@
     "db:lint": "supabase db lint",
     "seed:build": "node scripts/content-json-to-seed.mjs",
     "functions:serve": "supabase functions serve",
-    "fn:test": "node supabase/tests/functions/purchases.test.mjs"
+    "fn:test": "node supabase/tests/functions/purchases.test.mjs",
+    "demo:publish": "node scripts/demo-content/publish.mjs"
   },
   "devDependencies": {
-    "supabase": "3.2.0"
+    "supabase": "3.5.0"
   }
 }

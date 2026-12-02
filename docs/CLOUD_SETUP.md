@@ -102,6 +102,9 @@ npx supabase secrets set --remote CONTENT_PUBLISH_SECRET=<long-random-string>
 - **الإيميلات:** الـ SMTP اللي جاي مع Supabase مجاني، بس **بيبعت لأعضاء الـ Organization بس**، وبحد أقصى قليل في الساعة. فده كفاية للتجربة. **وقبل الإطلاق لازم SMTP حقيقي** (زي Resend)، وده بيتظبط في Authentication ← SMTP.
 - **المشروع المجاني** بيقف (Pause) لو مااتستخدمش أسبوع، وبيرجع من الداشبورد بدوسة.
 - **أي تعديل في الداتابيز بعد كده:** Migration جديدة، وبعدها `npx supabase db push --remote` (من غير `--include-seed` بعد أول مرة).
+- **الـ Local مش راضي يشتغل وبيقول إن صورة (Image) زي `postgrest:v17.1` مش موجودة؟**
+  - السبب: الـ CLI بياخد نسخ الخدمات من مشروع الـ Cloud المربوط، وبيحفظها في `supabase/.temp/`. وساعات النسخة دي ما تبقاش متاحة للـ Local.
+  - الحل: غيّر اسم الملف `supabase/.temp/rest-version` (من غير ما تمسحه)، وبعدين `npx supabase start`. والـ CLI هيرجع يستخدم النسخة الافتراضية بتاعته. (اتعمل كده يوم 2 ديسمبر، وجنبه الـ CLI اتحدّث لـ 3.5.0.)
 - **مفاتيح التطبيق:** هتلاقيها في Project Settings ← API، وهما **Project URL** و**anon public key**. ودول بس اللي بيتحطوا في الموبايل. **أما `service_role` فممنوع يتحط في الموبايل أو الشيت.**
 
 ---
@@ -135,3 +138,4 @@ npx supabase secrets set --remote CONTENT_PUBLISH_SECRET=<long-random-string>
 | URL | `https://dtyqroezsxgozmipbbmv.supabase.co` |
 | كلمة سر النشر | محفوظة محليًا في `supabase/.env.cloud` (مش بتترفع على GitHub) |
 | اللي ناقص | قالب إيميل الكود (محتاج SMTP) |
+| محتوى التجربة | 6 فئات بأكواد `CAT-9001` لـ `CAT-9006`، فيها صور وأصوات وفيديوهات، ومنشورة بـ `npm run demo:publish -- cloud`. **للتجربة بس، وعمرها ما تتنشر على الـ Prod** |

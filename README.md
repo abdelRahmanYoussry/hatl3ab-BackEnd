@@ -39,6 +39,7 @@ npm run db:start      # starts local Supabase in Docker (first time downloads im
 | `npm run fn:test` | Runs the purchase functions (`verify-purchase`, `store-notifications`) end to end on the local stack, against fake Google/Apple servers |
 | `npm run db:lint` | Checks the SQL functions for problems |
 | `npm run seed:build` | Regenerates `supabase/seed.sql` from the app's `content.json` |
+| `npm run demo:publish -- local\|cloud` | Publishes the demo content (6 categories, 78 questions, generated images/audio/video) through `content-publish`, like the sheet. **Test data, never production** (needs ffmpeg) |
 | `npm run functions:serve` | Runs the edge functions locally |
 | `npm run db:stop` | Stops local Supabase |
 
