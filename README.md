@@ -5,7 +5,8 @@ Database schema, security rules (RLS), server functions (RPCs) and edge function
 
 See [docs/DATABASE.md](docs/DATABASE.md) for the tables, functions and rules, and
 [docs/GOOGLE_SHEETS.md](docs/GOOGLE_SHEETS.md) for managing content from Google Sheets, and
-[docs/CLOUD_SETUP.md](docs/CLOUD_SETUP.md) for creating the Supabase Cloud project.
+[docs/CLOUD_SETUP.md](docs/CLOUD_SETUP.md) for creating the Supabase Cloud project, and
+[docs/STORE_SETUP.md](docs/STORE_SETUP.md) for setting up in-app purchases on Google Play and the App Store.
 
 ## Requirements
 
