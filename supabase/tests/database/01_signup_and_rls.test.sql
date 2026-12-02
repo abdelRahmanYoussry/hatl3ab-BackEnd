@@ -109,7 +109,7 @@ select throws_ok(
 
 select throws_ok(
   $$select public.credit_purchase('11111111-1111-4111-8111-111111111111', 'ios',
-      'hatl3ab.games.3', 'fake-tx', null)$$,
+      'hatl3ab_games_3', 'fake-tx', null)$$,
   '42501', null,
   'users cannot call credit_purchase');
 

@@ -95,9 +95,9 @@ ${questions.join(",\n")};
 
 -- Store product ids are placeholders until the store products exist.
 insert into public.packages (games_count, ios_product_id, android_product_id, price_amount, currency, sort) values
-(1, 'hatl3ab.games.1', 'hatl3ab_games_1', 100, 'EGP', 1),
-(2, 'hatl3ab.games.2', 'hatl3ab_games_2', 150, 'EGP', 2),
-(3, 'hatl3ab.games.3', 'hatl3ab_games_3', 200, 'EGP', 3);
+(1, 'hatl3ab_games_1', 'hatl3ab_games_1', 100, 'EGP', 1),
+(2, 'hatl3ab_games_2', 'hatl3ab_games_2', 150, 'EGP', 2),
+(3, 'hatl3ab_games_3', 'hatl3ab_games_3', 200, 'EGP', 3);
 `;
 
 writeFileSync(target, out, "utf8");

@@ -111,10 +111,10 @@ reset role;
 set local role service_role;
 
 select is(
-  (public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'hatl3ab.games.3', 'tx-1') ->> 'balance')::int,
+  (public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'hatl3ab_games_3', 'tx-1') ->> 'balance')::int,
   3, 'a verified 3-games purchase adds 3 games');
 select is(
-  (public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'hatl3ab.games.3', 'tx-1') ->> 'credited')::boolean,
+  (public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'hatl3ab_games_3', 'tx-1') ->> 'credited')::boolean,
   false, 'the same store transaction is never credited twice');
 select throws_ok(
   $$select public.credit_purchase('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios', 'nope', 'tx-2')$$,
