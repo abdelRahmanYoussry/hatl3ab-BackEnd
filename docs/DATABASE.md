@@ -67,6 +67,7 @@ Errors come back as Postgres error `P0001` with a stable code as the message:
 |---|---|---|
 | `delete-account` | ready | Deletes the signed-in user (Apple requirement) |
 | `verify-purchase` | ready (needs store secrets) | Player JWT. Android `{platform, product_id, purchase_token}` → Google Play `purchases.products.get`, then consume. iOS `{platform, transaction_id}` → App Store Server API Get Transaction Info (production, then sandbox). Checks the purchase belongs to the player (Android `obfuscatedAccountId` / iOS `appAccountToken` = user id) and to our app, then `credit_purchase`. Secrets: `GOOGLE_SERVICE_ACCOUNT_JSON`, `ANDROID_PACKAGE_NAME`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_BUNDLE_ID`. Error codes in the function header. Test: `npm run fn:test` |
+| `store-notifications` | ready (needs store setup) | JWT off. Apple Server Notifications V2 (`?store=apple`): on `REFUND`, asks the App Store Server API and refunds only if Apple reports the transaction revoked. Google RTDN Pub/Sub push (`?store=google&token=<GOOGLE_PUBSUB_TOKEN>`): `voidedPurchaseNotification` → refund by orderId. Both call `refund_purchase`; the balance may go negative. Test: `npm run fn:test` |
 
 ## Rules worth knowing
 

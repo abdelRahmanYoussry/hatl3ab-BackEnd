@@ -414,6 +414,10 @@ CONTENT_PUBLISH_SECRET = "env(CONTENT_PUBLISH_SECRET)"
 [functions.content-publish]
 verify_jwt = false
 
+# Called by Apple / Google, not by a Supabase user (see the function header).
+[functions.store-notifications]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

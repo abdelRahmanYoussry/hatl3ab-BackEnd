@@ -1,6 +1,7 @@
-// End-to-end test of the verify-purchase edge function on the LOCAL stack.
+// End-to-end test of the purchase functions (verify-purchase and
+// store-notifications) on the LOCAL stack.
 //
-// It runs the real function in Supabase's edge runtime (Docker) and points it
+// It runs the real functions in Supabase's edge runtime (Docker) and points them
 // at fake Google Play / App Store servers started here, with throwaway keys
 // generated for this run. The fakes check the function's signed JWTs, so key
 // handling is tested too. No real store and no real secret is used.
@@ -19,6 +20,7 @@ const PORT = 54390;
 const FAKE = `http://host.docker.internal:${PORT}`;
 const PACKAGE = "com.test.hatl3ab";
 const BUNDLE = "com.test.hatl3ab";
+const PUBSUB_TOKEN = "test-pubsub-token-0123456789";
 
 // ---------------------------------------------------------------------------
 // Local stack + throwaway keys
@@ -112,9 +114,10 @@ writeFileSync(envFile, [
   `APPLE_BUNDLE_ID=${BUNDLE}`,
   `APPLE_API_BASE=${FAKE}/apple-prod`,
   `APPLE_SANDBOX_API_BASE=${FAKE}/apple-sandbox`,
+  `GOOGLE_PUBSUB_TOKEN=${PUBSUB_TOKEN}`,
 ].join("\n"));
 
-const serve = spawn("npx", ["supabase", "functions", "serve", "verify-purchase", "--env-file", envFile], {
+const serve = spawn("npx", ["supabase", "functions", "serve", "--env-file", envFile], {
   shell: true, stdio: ["ignore", "pipe", "pipe"],
 });
 let serveLog = "";
@@ -261,7 +264,89 @@ try {
     }).then((r) => r.json());
     assert.equal(balance.paid_games, 4);
   });
-  await check("the function signed valid JWTs for both stores", async () => {
+  // -------------------------------------------------------------------------
+  // Refund notifications (store-notifications)
+  // -------------------------------------------------------------------------
+  const balanceOf = (user) => fetch(`${API}/rest/v1/rpc/get_balance`, {
+    method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${user.token}`, "Content-Type": "application/json" }, body: "{}",
+  }).then((r) => r.json()).then((b) => b.paid_games);
+  const notify = (query, body) => fetch(`${API}/functions/v1/store-notifications?${query}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  }).then(async (r) => ({ status: r.status, body: await r.json() }));
+  const appleNotice = (type, transactionId) => ({
+    signedPayload: unsignedJws({ notificationType: type, data: { bundleId: BUNDLE, signedTransactionInfo: unsignedJws({ transactionId }) } }),
+  });
+  const googleNotice = (event) => ({
+    message: { data: Buffer.from(JSON.stringify({ packageName: PACKAGE, ...event })).toString("base64"), messageId: "1" },
+    subscription: "projects/test/subscriptions/rtdn",
+  });
+
+  await check("apple: a TEST notification is ignored", async () => {
+    const r = await notify("store=apple", appleNotice("TEST", "2000000000000001"));
+    assert.deepEqual([r.status, r.body.result], [200, "ignored"]);
+  });
+  await check("apple: a REFUND that Apple does not confirm changes nothing (forged call)", async () => {
+    const r = await notify("store=apple", appleNotice("REFUND", "2000000000000001"));
+    assert.deepEqual([r.status, r.body.result, r.body.reason], [200, "ignored", "not_revoked"]);
+    assert.equal(await balanceOf(buyer), 4);
+  });
+  await check("apple: a confirmed REFUND removes the pack's games", async () => {
+    appleSandbox.get("2000000000000001").revocationDate = Date.now();
+    const r = await notify("store=apple", appleNotice("REFUND", "2000000000000001"));
+    assert.deepEqual([r.status, r.body.result], [200, "refunded"]);
+    assert.equal(await balanceOf(buyer), 3);
+  });
+  await check("apple: the same REFUND again does nothing", async () => {
+    const r = await notify("store=apple", appleNotice("REFUND", "2000000000000001"));
+    assert.deepEqual([r.status, r.body.result], [200, "not_found"]);
+    assert.equal(await balanceOf(buyer), 3);
+  });
+  await check("apple: a refund for a purchase we never credited is ignored", async () => {
+    const r = await notify("store=apple", appleNotice("REFUND", "2000000000000002"));
+    assert.deepEqual([r.status, r.body.result], [200, "not_found"]);
+  });
+  await check("apple: an unreadable payload -> 400", async () => {
+    const r = await notify("store=apple", { signedPayload: "garbage" });
+    assert.equal(r.status, 400);
+  });
+
+  await check("google: without the secret token -> 401", async () => {
+    const event = { voidedPurchaseNotification: { orderId: "GPA.TEST-0001", purchaseToken: "g-ok", productType: 2 } };
+    assert.equal((await notify("store=google", googleNotice(event))).status, 401);
+    assert.equal((await notify("store=google&token=wrong-token-0123456789", googleNotice(event))).status, 401);
+    assert.equal(await balanceOf(buyer), 3);
+  });
+  await check("google: a non-refund event is ignored", async () => {
+    const r = await notify(`store=google&token=${PUBSUB_TOKEN}`, googleNotice({ testNotification: { version: "1.0" } }));
+    assert.deepEqual([r.status, r.body.result], [200, "ignored"]);
+  });
+  await check("google: another app's refund is ignored", async () => {
+    const r = await notify(`store=google&token=${PUBSUB_TOKEN}`, googleNotice({
+      packageName: "com.other.app", voidedPurchaseNotification: { orderId: "GPA.TEST-0001", purchaseToken: "g-ok" } }));
+    assert.deepEqual([r.status, r.body.result], [200, "ignored"]);
+    assert.equal(await balanceOf(buyer), 3);
+  });
+  await check("google: a voided purchase removes the pack's games (balance 3 - 3 = 0)", async () => {
+    const r = await notify(`store=google&token=${PUBSUB_TOKEN}`, googleNotice({
+      voidedPurchaseNotification: { orderId: "GPA.TEST-0001", purchaseToken: "g-ok", productType: 2, refundType: 1 } }));
+    assert.deepEqual([r.status, r.body.result], [200, "refunded"]);
+    assert.equal(await balanceOf(buyer), 0);
+  });
+  await check("google: the same refund again does nothing", async () => {
+    const r = await notify(`store=google&token=${PUBSUB_TOKEN}`, googleNotice({
+      voidedPurchaseNotification: { orderId: "GPA.TEST-0001", purchaseToken: "g-ok" } }));
+    assert.deepEqual([r.status, r.body.result], [200, "not_found"]);
+    assert.equal(await balanceOf(buyer), 0);
+  });
+  await check("refunded purchases are marked in the database", async () => {
+    const rows = await fetch(`${API}/rest/v1/purchases?select=store_transaction_id,status&user_id=eq.${buyer.id}&order=store_transaction_id`,
+      { headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } }).then((r) => r.json());
+    assert.deepEqual(rows.map((p) => [p.store_transaction_id, p.status]),
+      [["2000000000000001", "refunded"], ["GPA.TEST-0001", "refunded"]]);
+  });
+
+  await check("the functions signed valid JWTs for both stores", async () => {
     assert.deepEqual(jwtFailures, []);
   });
 
