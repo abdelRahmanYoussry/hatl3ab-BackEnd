@@ -14,6 +14,7 @@
 // Layout
 // ---------------------------------------------------------------------------
 var TABS = {
+  help: 'الشرح',
   publish: 'النشر',
   sections: 'الأقسام',
   categories: 'الفئات',
@@ -57,6 +58,21 @@ var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'ima
 var PAGE_HOSTS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|tiktok\.com|facebook\.com|fb\.watch|x\.com|twitter\.com)$/i;
 var TIME_ZONE = 'Africa/Cairo';
 
+// Brand colors for the sheet: purple #5B0A97, yellow #FCD305, orange #FF6903.
+// Contrast: never yellow text on a light background; white on orange is bold.
+var BRAND = {
+  primary: '#5B0A97', accent: '#FCD305', action: '#FF6903',
+  surface: '#FFFFFF', surfaceVariant: '#F6EFFB', border: '#E2D3EE', text: '#2A0748', textSecondary: '#6B5A7B',
+  systemCol: '#EFE7F6', errorRow: '#F8D7DA', font: 'Cairo',
+};
+
+// Column widths (px), in HEADERS order.
+var WIDTHS = {
+  sections: [100, 220, 200, 80, 70, 260, 60],
+  categories: [100, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60],
+  questions: [110, 220, 90, 70, 340, 230, 260, 230, 70, 260],
+};
+
 var OK = '✓ اتنشر';
 var EDITED = '• اتعدّل، لسه ماتنشرش';
 var FAIL = '✗ ';
@@ -98,23 +114,29 @@ function setupSheet() {
   var ss = SpreadsheetApp.getActive();
   ss.setSpreadsheetTimeZone(TIME_ZONE);
 
+  var help = getOrCreate_(ss, TABS.help);
   var publish = getOrCreate_(ss, TABS.publish);
   var sections = getOrCreate_(ss, TABS.sections);
   var categories = getOrCreate_(ss, TABS.categories);
   var questions = getOrCreate_(ss, TABS.questions);
 
-  // ---- النشر ----
-  publish.setRightToLeft(true);
-  publish.getRange('A1:A5').setValues([['انشر'], ['آخر نشر'], ['اترفع'], ['فيه غلط'], ['الحالة']])
-    .setFontWeight('bold');
-  publish.getRange('B1').insertCheckboxes();
-  publish.getRange('A7').setValue('علّم على «انشر» عشان ترفع التعديلات. العلامة بتتشال لوحدها لما النشر يخلص.');
-  publish.setColumnWidth(1, 120).setColumnWidth(2, 320);
+  // Tab order and colors: help, publish, sections, categories, questions.
+  [help, publish, sections, categories, questions].forEach(function (sheet, i) {
+    ss.setActiveSheet(sheet);
+    ss.moveActiveSheet(i + 1);
+  });
+  help.setTabColor(BRAND.accent);
+  publish.setTabColor(BRAND.action);
+  [sections, categories, questions].forEach(function (sheet) { sheet.setTabColor(BRAND.primary); });
+
+  prepareHelpTab_(help);
+  preparePublishTab_(publish);
 
   // ---- data tabs ----
   prepareDataTab_(sections, 'sections');
   prepareDataTab_(categories, 'categories');
   prepareDataTab_(questions, 'questions');
+  colorKindsAndValues_(questions);
 
   // Dropdown labels "CODE · name" (hidden helper columns).
   sections.getRange(2, COL.sections.label)
@@ -132,8 +154,92 @@ function setupSheet() {
   setDropdownFromList_(questions, COL.questions.value, POINT_VALUES);
 
   installEditTrigger_();
-  ss.setActiveSheet(publish);
+  ss.setActiveSheet(help);
   SpreadsheetApp.getUi().alert('الشيت جاهز ✓');
+}
+
+function preparePublishTab_(publish) {
+  publish.setRightToLeft(true);
+  publish.setHiddenGridlines(true);
+  publish.getRange('A1:B5').setFontFamily(BRAND.font).setFontSize(12).setVerticalAlignment('middle');
+  publish.getRange('A1:A5').setValues([['انشر'], ['آخر نشر'], ['اترفع'], ['فيه غلط'], ['الحالة']])
+    .setFontWeight('bold').setBackground(BRAND.primary).setFontColor('#FFFFFF');
+  publish.getRange('B1:B5').setBackground(BRAND.surfaceVariant).setFontColor(BRAND.text)
+    .setBorder(true, true, true, true, true, true, BRAND.border, SpreadsheetApp.BorderStyle.SOLID);
+  if (publish.getRange('B1').getDataValidation() == null) publish.getRange('B1').insertCheckboxes();
+  publish.getRange('A7').setValue('علّم على «انشر» عشان ترفع التعديلات. العلامة بتتشال لوحدها لما النشر يخلص.')
+    .setFontFamily(BRAND.font).setFontColor(BRAND.textSecondary).setFontStyle('italic');
+  publish.setColumnWidth(1, 140).setColumnWidth(2, 360);
+  for (var r = 1; r <= 5; r++) publish.setRowHeight(r, 34);
+}
+
+/** The «الشرح» tab: how to fill the sheet, in Arabic. */
+function prepareHelpTab_(help) {
+  help.clear();
+  help.setRightToLeft(true);
+  help.setHiddenGridlines(true);
+  help.setColumnWidth(1, 30).setColumnWidth(2, 220).setColumnWidth(3, 560);
+
+  var rows = [
+    ['title', 'هتلعب: إزاي تضيف المحتوى'],
+    ['text', 'الشيت ده هو المكان اللي بتضيف منه الأقسام والفئات والأسئلة. ولما تخلص، تنشر بدوسة، والمحتوى يظهر في اللعبة من غير تحديث للتطبيق.'],
+    ['space', ''],
+    ['h', 'الخطوات'],
+    ['row', '١. الأقسام', 'اكتب اسم القسم (زي «رياضة»). الكود بيتكتب لوحده.'],
+    ['row', '٢. الفئات', 'اختار القسم، واكتب اسم الفئة ووصفها، وحط لينك صورتها.'],
+    ['row', '٣. الأسئلة', 'اختار الفئة والنوع والنقط، واكتب السؤال والإجابة. والصورة أو الصوت أو الفيديو اختياري (لينك).'],
+    ['row', '٤. النشر', 'من تاب «النشر» علّم على «انشر». وبعدها شوف عمود «الحالة» في كل صف.'],
+    ['space', ''],
+    ['h', 'أنواع الأسئلة'],
+    ['row', 'مدفوع', 'أسئلة الجيمات العادية. كل فئة محتاجة أسئلة كفاية من كل مستوى (200 و400 و600).'],
+    ['row', 'مجاني', 'أسئلة الجيم المجاني الأول، ومنفصلة عن المدفوعة. 2 من كل مستوى لكل فئة على الأقل.'],
+    ['row', 'تجريبي', 'سؤال واحد لكل فئة، بيظهر في زرار «جرّب» قبل الشراء. ومن غير نقط.'],
+    ['space', ''],
+    ['h', 'الصور والفيديوهات والأصوات'],
+    ['row', 'اللينك', 'لينك Google Drive (بعد Share ← Copy link) أو لينك مباشر لملف. ومينفعش يوتيوب أو إنستجرام أو تيك توك.'],
+    ['row', 'صورة الفئة', 'لحد 500 كيلو (jpg أو png أو webp).'],
+    ['row', 'صورة السؤال', 'لحد 2 ميجا.'],
+    ['row', 'الصوت', 'لحد 5 ميجا (mp3 أو m4a أو aac).'],
+    ['row', 'الفيديو', 'لحد 15 ميجا (mp4). يُفضّل من 30 لـ 60 ثانية بجودة 720p.'],
+    ['row', 'ملف كبير؟', 'صغّره بـ tinypng.com للصور، أو HandBrake للفيديو، أو Audacity للصوت. والطريقة بالتفصيل في دليل الشيت.'],
+    ['space', ''],
+    ['h', 'عمود «الحالة»'],
+    ['row', '✓ اتنشر', 'الصف في اللعبة.'],
+    ['row', '• اتعدّل، لسه ماتنشرش', 'غيّرت حاجة، ومحتاج تنشر تاني.'],
+    ['row', '✗ ...', 'فيه مشكلة، والسبب مكتوب جنبها، والصف بيبقى أحمر. صلّحها وانشر تاني.'],
+    ['space', ''],
+    ['h', 'قواعد مهمة'],
+    ['row', 'ما تمسحش صفوف', 'عشان تخفي حاجة من اللعبة، شيل علامة «مفعّل».'],
+    ['row', 'الكود', 'بيتكتب لوحده، وما تغيّروش.'],
+    ['row', 'سؤال اتلعب', 'تقدر تصلّح نصه وإجابته وميديته، بس فئته ونوعه ونقطه مبتتغيرش.'],
+  ];
+
+  rows.forEach(function (row, i) {
+    var r = i + 1;
+    var kind = row[0];
+    help.setRowHeight(r, kind === 'title' ? 54 : (kind === 'space' ? 12 : 30));
+    if (kind === 'title') {
+      help.getRange(r, 2, 1, 2).merge().setValue(row[1]).setFontSize(20).setFontWeight('bold')
+        .setFontColor('#FFFFFF').setBackground(BRAND.primary).setVerticalAlignment('middle');
+    } else if (kind === 'text') {
+      help.getRange(r, 2, 1, 2).merge().setValue(row[1]).setFontColor(BRAND.textSecondary).setWrap(true);
+      help.setRowHeight(r, 44);
+    } else if (kind === 'h') {
+      help.getRange(r, 2, 1, 2).merge().setValue(row[1]).setFontSize(14).setFontWeight('bold')
+        .setFontColor(BRAND.primary).setBackground(BRAND.surfaceVariant).setVerticalAlignment('middle');
+    } else if (kind === 'row') {
+      help.getRange(r, 2).setValue(row[1]).setFontWeight('bold').setFontColor(BRAND.text);
+      help.getRange(r, 3).setValue(row[2]).setFontColor(BRAND.text).setWrap(true);
+      help.getRange(r, 2, 1, 2).setVerticalAlignment('middle')
+        .setBorder(null, null, true, null, null, null, BRAND.border, SpreadsheetApp.BorderStyle.SOLID);
+    }
+  });
+  help.getRange(1, 1, rows.length, 3).setFontFamily(BRAND.font);
+  // Kind colors, same as the questions tab.
+  var kindRow = { 'مدفوع': 11, 'مجاني': 12, 'تجريبي': 13 };
+  Object.keys(kindRow).forEach(function (k) {
+    help.getRange(kindRow[k], 2).setBackground(KIND_COLORS[k].bg).setFontColor(KIND_COLORS[k].fg);
+  });
 }
 
 function getOrCreate_(ss, name) {
@@ -145,24 +251,40 @@ function prepareDataTab_(sheet, tab) {
   var cols = COL[tab];
   sheet.setRightToLeft(true);
   sheet.getRange(1, 1, 1, headers.length).setValues([headers])
-    .setFontWeight('bold').setBackground('#430272').setFontColor('#FFFFFF');
+    .setFontWeight('bold').setBackground(BRAND.primary).setFontColor('#FFFFFF')
+    .setFontSize(11).setVerticalAlignment('middle').setHorizontalAlignment('center');
+  sheet.setRowHeight(1, 40);
   sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(1);
   if (sheet.getMaxRows() < MAX_ROWS + 1) {
     sheet.insertRowsAfter(sheet.getMaxRows(), MAX_ROWS + 1 - sheet.getMaxRows());
   }
 
   sheet.getRange(2, cols.active, MAX_ROWS, 1).insertCheckboxes();
-  sheet.getRange(1, 1, MAX_ROWS + 1, headers.length).setWrap(true).setVerticalAlignment('top');
-  sheet.setColumnWidth(cols.code, 90);
-  sheet.setColumnWidth(cols.status, 220);
+  sheet.getRange(1, 1, MAX_ROWS + 1, headers.length).setWrap(true).setFontFamily(BRAND.font);
+  sheet.getRange(2, 1, MAX_ROWS, headers.length).setVerticalAlignment('top').setFontColor(BRAND.text);
+  (WIDTHS[tab] || []).forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+
+  // Alternating row colors (re-created on every setup).
+  sheet.getBandings().forEach(function (b) { b.remove(); });
+  sheet.getRange(1, 1, MAX_ROWS + 1, headers.length)
+    .applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false)
+    .setHeaderRowColor(BRAND.primary).setFirstRowColor(BRAND.surface).setSecondRowColor(BRAND.surfaceVariant);
+
+  // Columns the script writes (code, status): grey, so it's clear they're not for typing.
+  [cols.code, cols.status].forEach(function (c) {
+    sheet.getRange(2, c, MAX_ROWS, 1).setBackground(BRAND.systemCol).setFontColor(BRAND.textSecondary);
+  });
+  sheet.getRange(2, cols.code, MAX_ROWS, 1).setHorizontalAlignment('center').setFontWeight('bold');
 
   // Red rows when the status starts with ✗.
   var statusLetter = columnLetter_(cols.status);
   var rule = SpreadsheetApp.newConditionalFormatRule()
     .whenFormulaSatisfied('=LEFT($' + statusLetter + '2,1)="✗"')
-    .setBackground('#F8D7DA')
+    .setBackground(BRAND.errorRow)
     .setRanges([sheet.getRange(2, 1, MAX_ROWS, headers.length)])
     .build();
+  // Always the first rule, so an error row stays red.
   sheet.setConditionalFormatRules([rule]);
 
   // Code and status are written by the script (warning only, so it still can).
@@ -175,6 +297,40 @@ function prepareDataTab_(sheet, tab) {
       range.protect().setDescription('بيتكتب أوتوماتيك').setWarningOnly(true);
     }
   });
+}
+
+var KIND_COLORS = {
+  'مدفوع': { bg: '#5B0A97', fg: '#FFFFFF' },
+  'مجاني': { bg: '#EBDDF6', fg: '#5B0A97' },
+  'تجريبي': { bg: '#FCD305', fg: '#2A0748' },
+};
+var VALUE_COLORS = {
+  '200': { bg: '#FFE9DA', fg: '#7A3200' },
+  '400': { bg: '#FFB98A', fg: '#5A2500' },
+  '600': { bg: '#FF6903', fg: '#FFFFFF' },
+};
+
+/** Colors the «النوع» and «النقط» cells by value (after the red error rule). */
+function colorKindsAndValues_(sheet) {
+  var rules = sheet.getConditionalFormatRules();
+  var kindRange = sheet.getRange(2, COL.questions.kind, MAX_ROWS, 1);
+  var valueRange = sheet.getRange(2, COL.questions.value, MAX_ROWS, 1);
+  Object.keys(KIND_COLORS).forEach(function (k) {
+    rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
+      .setBackground(KIND_COLORS[k].bg).setFontColor(KIND_COLORS[k].fg).setBold(true)
+      .setRanges([kindRange]).build());
+  });
+  Object.keys(VALUE_COLORS).forEach(function (v) {
+    rules.push(SpreadsheetApp.newConditionalFormatRule().whenNumberEqualTo(Number(v))
+      .setBackground(VALUE_COLORS[v].bg).setFontColor(VALUE_COLORS[v].fg).setBold(true)
+      .setRanges([valueRange]).build());
+    rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(v)
+      .setBackground(VALUE_COLORS[v].bg).setFontColor(VALUE_COLORS[v].fg).setBold(true)
+      .setRanges([valueRange]).build());
+  });
+  sheet.setConditionalFormatRules(rules);
+  kindRange.setHorizontalAlignment('center');
+  valueRange.setHorizontalAlignment('center');
 }
 
 function setDropdownFromRange_(sheet, col, sourceRange) {
@@ -251,7 +407,8 @@ function handleEdit(e) {
 
 function tabKey_(name) {
   for (var key in TABS) {
-    if (TABS[key] === name && key !== 'publish') return key;
+    // Only data tabs (sections, categories, questions) have columns to watch.
+    if (TABS[key] === name && COL[key]) return key;
   }
   return null;
 }
