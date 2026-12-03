@@ -68,9 +68,9 @@ var BRAND = {
 
 // Column widths (px), in HEADERS order.
 var WIDTHS = {
-  sections: [100, 220, 200, 80, 70, 260, 60],
-  categories: [100, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60],
-  questions: [110, 220, 90, 70, 340, 230, 260, 230, 70, 260],
+  sections: [125, 220, 200, 80, 70, 260, 60],
+  categories: [125, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60],
+  questions: [125, 220, 90, 70, 340, 230, 260, 230, 70, 260],
 };
 
 var OK = '✓ اتنشر';
@@ -167,8 +167,12 @@ function preparePublishTab_(publish) {
   publish.getRange('B1:B5').setBackground(BRAND.surfaceVariant).setFontColor(BRAND.text)
     .setBorder(true, true, true, true, true, true, BRAND.border, SpreadsheetApp.BorderStyle.SOLID);
   if (publish.getRange('B1').getDataValidation() == null) publish.getRange('B1').insertCheckboxes();
-  publish.getRange('A7').setValue('علّم على «انشر» عشان ترفع التعديلات. العلامة بتتشال لوحدها لما النشر يخلص.')
-    .setFontFamily(BRAND.font).setFontColor(BRAND.textSecondary).setFontStyle('italic');
+  var note = publish.getRange('A7:B7');
+  if (!note.isPartOfMerge()) note.merge();
+  note.setValue('علّم على «انشر» عشان ترفع التعديلات. العلامة بتتشال لوحدها لما النشر يخلص.')
+    .setFontFamily(BRAND.font).setFontColor(BRAND.textSecondary).setFontStyle('italic').setWrap(true)
+    .setHorizontalAlignment('right');
+  publish.setRowHeight(7, 44);
   publish.setColumnWidth(1, 140).setColumnWidth(2, 360);
   for (var r = 1; r <= 5; r++) publish.setRowHeight(r, 34);
 }
@@ -185,10 +189,10 @@ function prepareHelpTab_(help) {
     ['text', 'الشيت ده هو المكان اللي بتضيف منه الأقسام والفئات والأسئلة. ولما تخلص، تنشر بدوسة، والمحتوى يظهر في اللعبة من غير تحديث للتطبيق.'],
     ['space', ''],
     ['h', 'الخطوات'],
-    ['row', '١. الأقسام', 'اكتب اسم القسم (زي «رياضة»). الكود بيتكتب لوحده.'],
-    ['row', '٢. الفئات', 'اختار القسم، واكتب اسم الفئة ووصفها، وحط لينك صورتها.'],
-    ['row', '٣. الأسئلة', 'اختار الفئة والنوع والنقط، واكتب السؤال والإجابة. والصورة أو الصوت أو الفيديو اختياري (لينك).'],
-    ['row', '٤. النشر', 'من تاب «النشر» علّم على «انشر». وبعدها شوف عمود «الحالة» في كل صف.'],
+    ['row', '1. الأقسام', 'اكتب اسم القسم (زي «رياضة»). الكود بيتكتب لوحده.'],
+    ['row', '2. الفئات', 'اختار القسم، واكتب اسم الفئة ووصفها، وحط لينك صورتها.'],
+    ['row', '3. الأسئلة', 'اختار الفئة والنوع والنقط، واكتب السؤال والإجابة. والصورة أو الصوت أو الفيديو اختياري (لينك).'],
+    ['row', '4. النشر', 'من تاب «النشر» علّم على «انشر». وبعدها شوف عمود «الحالة» في كل صف.'],
     ['space', ''],
     ['h', 'أنواع الأسئلة'],
     ['row', 'مدفوع', 'أسئلة الجيمات العادية. كل فئة محتاجة أسئلة كفاية من كل مستوى (200 و400 و600).'],
@@ -275,7 +279,12 @@ function prepareDataTab_(sheet, tab) {
   [cols.code, cols.status].forEach(function (c) {
     sheet.getRange(2, c, MAX_ROWS, 1).setBackground(BRAND.systemCol).setFontColor(BRAND.textSecondary);
   });
-  sheet.getRange(2, cols.code, MAX_ROWS, 1).setHorizontalAlignment('center').setFontWeight('bold');
+  sheet.getRange(2, cols.code, MAX_ROWS, 1).setHorizontalAlignment('center').setFontWeight('bold')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  // Long links stay on one line (the full link shows when the cell is selected).
+  ['image', 'questionMedia', 'answerMedia'].forEach(function (key) {
+    if (cols[key]) sheet.getRange(2, cols[key], MAX_ROWS, 1).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  });
 
   // Red rows when the status starts with ✗.
   var statusLetter = columnLetter_(cols.status);
