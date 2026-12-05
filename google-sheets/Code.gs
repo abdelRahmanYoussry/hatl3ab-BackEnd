@@ -46,7 +46,7 @@ var CODE_FORMAT = {
 
 var KINDS = { 'مدفوع': 'paid', 'مجاني': 'free', 'تجريبي': 'preview' };
 var POINT_VALUES = ['200', '400', '600'];      // must match app_settings.point_values
-var MAX_ROWS = 3000;                            // rows prepared with dropdowns
+var MAX_ROWS = 4000;                            // rows prepared with dropdowns (3,350 questions at launch)
 var MB = 1024 * 1024;
 // Size limits come from the server (app_settings.media_max_bytes, returned by
 // the media plan as max_bytes): category image 500 KB, image 2 MB, audio 5 MB,
