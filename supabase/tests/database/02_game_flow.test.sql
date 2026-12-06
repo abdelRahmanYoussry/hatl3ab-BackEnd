@@ -132,17 +132,11 @@ select is((select (val #>> '{game,is_free}')::boolean from t where key = 'paid1'
 select is((select val #>> '{game,name}' from t where key = 'paid1'), 'Friday night',
   'the game keeps its name');
 select is((public.get_balance() ->> 'paid_games')::int, 2, 'starting a paid game costs 1');
-select is((select count(*) from public.user_question_history), 36::bigint,
-  'the 36 paid questions are recorded as played');
+select is((select count(*) from public.user_question_history), 0::bigint,
+  'starting a game records nothing as played (a question counts when opened)');
 select ok((select bool_and(r.remaining = 1) from public.remaining_plays() r
            where r.category_id = any (tests.cats())),
-  'played categories drop to 1 play left');
-
--- Everything in a test shares one now(); age game 1 so "oldest" is well defined.
-reset role;
-update public.user_question_history set played_at = now() - interval '1 day';
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+  'questions held by an unfinished game are not counted as available');
 
 insert into t values ('paid2', public.start_game(tests.cats(), 'Game night', 'Team 1', 'Team 2', tests.h1(), tests.h2()));
 
@@ -151,10 +145,21 @@ select is(
      (select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid1'
       intersect
       select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid2') x),
-  0::bigint, 'the next game has no repeated questions');
+  0::bigint, 'the next game does not take the unopened questions of an unfinished game');
 select ok((select bool_and(r.remaining = 0) from public.remaining_plays() r
            where r.category_id = any (tests.cats())),
   'categories now show 0 plays left');
+
+-- Open every question of game 2.
+select lives_ok(
+  $$select public.save_game_progress(
+      (select (val #>> '{game,id}')::uuid from t where key = 'paid2'),
+      0, 0, 'team1', '{}', '{}', null, null,
+      (select jsonb_agg(jsonb_build_object('slot', s, 'answered_by', 'nobody')) from generate_series(0, 35) s))$$,
+  'game 2 opens all its questions');
+select is((select count(*) from public.user_question_history
+           where game_id = (select (val #>> '{game,id}')::uuid from t where key = 'paid2')),
+  36::bigint, 'opened questions are recorded as played');
 
 -- ---- exhausted categories ----------------------------------------------------
 select lives_ok(
@@ -162,10 +167,10 @@ select lives_ok(
   'recycle_oldest policy: an exhausted category still starts');
 select is(
   (select count(*) from
-     (select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid1'
+     (select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid2'
       intersect
       select c ->> 'question_id' from t, jsonb_array_elements(val -> 'cells') c where key = 'paid3') x),
-  36::bigint, 'recycling reuses the questions played longest ago');
+  36::bigint, 'recycling reuses played questions before the ones another game holds');
 
 reset role;
 update public.app_settings set value = '"lock"' where key = 'exhausted_category_policy';
@@ -180,6 +185,20 @@ select throws_ok(
   'lock policy: an exhausted category cannot start');
 select is((public.get_balance() ->> 'paid_games')::int, 1,
   'a failed start does not charge the balance');
+
+-- ---- the hold expires ---------------------------------------------------------
+-- Game 1 untouched for 8 days: its unopened questions are available again.
+reset role;
+alter table public.games disable trigger games_set_updated_at;
+update public.games set updated_at = now() - interval '8 days'
+where id = (select (val #>> '{game,id}')::uuid from t where key = 'paid1');
+alter table public.games enable trigger games_set_updated_at;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+
+select ok((select bool_and(r.remaining = 1) from public.remaining_plays() r
+           where r.category_id = any (tests.cats())),
+  'after question_hold_days without a save, held questions are available again');
 
 -- ---- saving progress -------------------------------------------------------------
 insert into t values ('gid', (select val #> '{game,id}' from t where key = 'paid1'));
@@ -198,6 +217,22 @@ select is(
   (select count(*) from public.game_questions
    where game_id = (select (val #>> '{}')::uuid from t where key = 'gid') and answered_by is not null),
   2::bigint, 'answered slots are stored');
+select is((select count(*) from public.user_question_history
+           where game_id = (select (val #>> '{}')::uuid from t where key = 'gid')),
+  2::bigint, 'only the opened questions of game 1 are recorded as played');
+select ok((select bool_and(r.remaining = 0) from public.remaining_plays() r
+           where r.category_id = any (tests.cats())),
+  'saving refreshes the hold on game 1');
+
+select lives_ok(
+  $$select public.save_game_progress(
+      (select (val #>> '{}')::uuid from t where key = 'gid'),
+      600, -200, 'team2', '{}', '{}', null, null, '[{"slot":0,"answered_by":null}]')$$,
+  'a slot can be cleared');
+select is((select count(*) from public.user_question_history
+           where game_id = (select (val #>> '{}')::uuid from t where key = 'gid')),
+  2::bigint, 'clearing a slot does not un-play its question');
+
 select throws_ok(
   $$select public.save_game_progress(
       (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1', '{}', '{}', null, null,
@@ -208,6 +243,9 @@ select lives_ok(
   $$select public.save_game_progress(
       (select (val #>> '{}')::uuid from t where key = 'gid'), 600, -200, 'team2', '{}', '{}', null, null, '[]', true)$$,
   'the game can be finished');
+select is((select count(*)::int from public.remaining_plays() r
+           where r.category_id = any (tests.cats()) and r.remaining = 1),
+  5, 'finishing a game frees its unopened questions (the opened tier stays played)');
 select throws_ok(
   $$select public.save_game_progress(
       (select (val #>> '{}')::uuid from t where key = 'gid'), 0, 0, 'team1', '{}', '{}', null)$$,

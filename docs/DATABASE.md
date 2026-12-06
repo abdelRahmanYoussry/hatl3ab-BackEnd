@@ -32,7 +32,7 @@ erDiagram
 | `games` | One game: names, scores, turn, status, `is_free`, picked helpers (`team1_helpers`, `team2_helpers`), used helpers (`team*_used_helpers`), armed ambush (`pending_ambush`), `state` (app snapshot) | Own rows, read only. Written by RPCs |
 | `game_categories` | The 6 categories of a game, by position | Own, read only |
 | `game_questions` | The 36 cells: slot, question, value, `answered_by` | Own, read only |
-| `user_question_history` | Paid questions a user has received (prevents repeats) | Own, read only |
+| `user_question_history` | Paid questions a user has opened (prevents repeats; 0017) | Own, read only |
 | `packages` | Store packages (1/2/3 games), product ids, reference price | Everyone reads active, admins write |
 | `purchases` | Verified store purchases. `store_transaction_id` is unique | Own, read only. Written by the edge function |
 | `balance_ledger` | +games (purchase/admin) and −1 per paid game start | Own, read only. Written by RPCs |
@@ -48,9 +48,9 @@ erDiagram
 | `remaining_plays()` | anyone | "N plays left" for every category |
 | `get_preview(category_id)` | anyone | The "try it" question + answer |
 | `get_balance()` | user | `{ paid_games, free_games }`. `paid_games` can be **negative** after a refund of games already played (0013); the app shows it as games owed |
-| `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 unplayed questions, sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
+| `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 questions that are neither played nor held by another unfinished game (nothing is recorded as played yet), sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
 | `get_game(game_id)` | user | Reload a game (continue on another device). Free. Refuses a room game (`room_game`) |
-| `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it. Refuses a room game (`room_game`) |
+| `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it. Answered slots of a paid game are recorded as played. Refuses a room game (`room_game`) |
 | `create_room(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, team)` | user | Online room with the game setup (checked now, charged on start). Returns the room state with its code |
 | `join_room(code, team)` | user | Join by `HT-4821` / `4821`, also after the start. 12 players, 6 per team (`room_full`, `team_full`). A member calling again keeps their team |
 | `room_heartbeat(room_id)` | member | "I'm here" (about every 10 s) + the room state. Moves the owner / a captain away > 2 min to the oldest connected player |
@@ -97,8 +97,16 @@ presence there, and phones cannot broadcast.
 - **Free game:** a person gets `free_games_per_account` free games, tracked by email/phone hash,
   so deleting and re-creating the account does not give another one. Free games use the fixed
   `free` questions and do not touch the paid history.
-- **No repeats (provisional):** a paid question counts as played when the game **starts**.
-  When a tier runs out, `exhausted_category_policy` decides: `recycle_oldest` (default) or `lock`.
+- **No repeats (0017, client decision 2026-12-06):** a paid question counts as played when it is
+  **opened**: `save_game_progress` records it the first time its slot gets an `answered_by`
+  (`team1` / `team2` / `nobody`). Clearing the slot later does not un-play it.
+  The unopened questions of an unfinished game stay **held** for that game for
+  `question_hold_days` (7) after its last save, so another game does not get them; finishing
+  the game frees them at once. `remaining_plays` counts only questions neither played nor held.
+  When a tier runs out, `exhausted_category_policy` decides: `recycle_oldest` (default: played
+  questions oldest first, then held ones) or `lock`.
+  Phase B note: room games cannot call `save_game_progress`, so online play must record opened
+  questions itself.
 - **Balance:** never stored as a number; it is `sum(delta)` of the ledger, so it is auditable.
 - **Account deletion:** deletes profile, games, history and balance. Purchases stay with
   `user_id = null` for revenue reports. The remaining balance is lost.
