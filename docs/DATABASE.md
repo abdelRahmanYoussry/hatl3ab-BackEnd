@@ -36,6 +36,8 @@ erDiagram
 | `packages` | Store packages (1/2/3 games), product ids, reference price | Everyone reads active, admins write |
 | `purchases` | Verified store purchases. `store_transaction_id` is unique | Own, read only. Written by the edge function |
 | `balance_ledger` | +games (purchase/admin) and −1 per paid game start | Own, read only. Written by RPCs |
+| `rooms` | Online room (0016): code `HT-1234` (unique while open), owner (can move), status `lobby` / `playing` / `finished`, the owner's game setup, `game_id` once started, reveal seconds | Nobody directly: room RPCs only |
+| `room_members` | Players of a room: team, captain (one per team), `joined_at`, `last_seen_at` (heartbeat) | Nobody directly: room RPCs only |
 | `private.free_game_claims` | SHA-256 of email & phone of people who used their free game | Nobody via the API |
 
 ## RPCs (app calls `supabase.rpc(...)`)
@@ -47,8 +49,16 @@ erDiagram
 | `get_preview(category_id)` | anyone | The "try it" question + answer |
 | `get_balance()` | user | `{ paid_games, free_games }`. `paid_games` can be **negative** after a refund of games already played (0013); the app shows it as games owed |
 | `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 unplayed questions, sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
-| `get_game(game_id)` | user | Reload a game (continue on another device). Free |
-| `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it |
+| `get_game(game_id)` | user | Reload a game (continue on another device). Free. Refuses a room game (`room_game`) |
+| `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it. Refuses a room game (`room_game`) |
+| `create_room(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, team)` | user | Online room with the game setup (checked now, charged on start). Returns the room state with its code |
+| `join_room(code, team)` | user | Join by `HT-4821` / `4821`, also after the start. 12 players, 6 per team (`room_full`, `team_full`). A member calling again keeps their team |
+| `room_heartbeat(room_id)` | member | "I'm here" (about every 10 s) + the room state. Moves the owner / a captain away > 2 min to the oldest connected player |
+| `get_room(room_id)` | member | The room state: setup, members (team, captain, owner, connected) |
+| `set_member_team(room_id, user_id, team)` | member / owner | Yourself in the lobby; the owner moves anyone any time |
+| `set_captain(room_id, user_id)` | owner | That player becomes their team's captain |
+| `leave_room(room_id)` | member | Leave for good; the last one out closes the room and its game |
+| `start_room(room_id)` | owner | Both teams need a player. Charges the owner one game (`start_game`). Phones get no answers |
 | `admin_dashboard(from?, to?)` | admin | Users, games sold/played, revenue, top categories |
 | `admin_adjust_balance(user_id, delta, note?)` | admin | Give/take games |
 | `admin_set_role(user_id, role)` | admin | Make/remove admins |
@@ -59,7 +69,13 @@ Errors come back as Postgres error `P0001` with a stable code as the message:
 `invalid_team_name` (required, 1–40), `invalid_helpers`, `invalid_helper_usage`, `insufficient_balance`,
 `not_enough_questions`, `category_exhausted`, `invalid_replay`, `game_not_found`,
 `game_finished`, `negative_score_not_allowed`, `invalid_answers`, `preview_not_found`,
-`unknown_product`, `purchase_not_found`, `invalid_argument`.
+`unknown_product`, `purchase_not_found`, `invalid_argument`,
+`room_not_found`, `room_full`, `team_full`, `room_not_in_lobby`, `room_teams_incomplete`,
+`room_code_unavailable`, `room_game`.
+
+**Realtime (online rooms):** the server broadcasts `room_changed` (`{room_id, event}`) on the private channel
+`room:<code>` after every change; phones then call `get_room`. Only room members may subscribe or track
+presence there, and phones cannot broadcast.
 
 ## Edge functions
 
