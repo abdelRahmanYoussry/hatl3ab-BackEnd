@@ -172,6 +172,24 @@ const geography = [
   ["preview", null, "عاصمة مصر إيه؟", "القاهرة"],
 ];
 
+// Acting: the question is the word one player acts out; the answer is the same word.
+const act = (kind, value, word) => [kind, value, word, word];
+const acting = [
+  act("paid", 200, "بيّاع فول"),
+  act("paid", 200, "سوّاق ميكروباص"),
+  act("paid", 400, "حلاق بيحلق لزبون"),
+  act("paid", 400, "واحد بيصطاد سمك"),
+  act("paid", 600, "مكوجي رجل"),
+  act("paid", 600, "عازف عود"),
+  act("free", 200, "بيشرب شاي"),
+  act("free", 200, "بيلعب كورة"),
+  act("free", 400, "بيعدّي الشارع"),
+  act("free", 400, "بيغسل المواعين"),
+  act("free", 600, "عريس في فرح"),
+  act("free", 600, "بيطيّر طيارة ورق"),
+  act("preview", null, "بيتكلم في التليفون"),
+];
+
 // ---------------------------------------------------------------------------
 // Sections and categories
 // ---------------------------------------------------------------------------
@@ -193,4 +211,6 @@ export const categories = [
     description_ar: "كمّل المثل المصري.", description_en: "Finish the Egyptian proverb.", questions: proverbs },
   { code: "CAT-9006", section_code: "SEC-9002", name_ar: "جغرافيا مصر", name_en: "Egypt geography", color: "0x0E6A7A",
     description_ar: "محافظات وبحور وجبال.", description_en: "Governorates, seas and mountains.", questions: geography },
+  { code: "CAT-9007", section_code: "SEC-9002", name_ar: "مثّلها", name_en: "Act it out", color: "0x7A1E1E", mode: "acting",
+    description_ar: "لاعب يمثّل الكلمة وفريقه يخمّن.", description_en: "One player acts the word out, the team guesses.", questions: acting },
 ];

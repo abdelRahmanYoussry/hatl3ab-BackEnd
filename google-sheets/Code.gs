@@ -24,7 +24,7 @@ var TABS = {
 var HEADERS = {
   sections: ['الكود', 'الاسم عربي', 'الاسم إنجليزي', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار'],
   categories: ['الكود', 'القسم', 'الاسم عربي', 'الاسم إنجليزي', 'الوصف عربي', 'الوصف إنجليزي',
-    'صورة الفئة (لينك)', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار'],
+    'صورة الفئة (لينك)', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار', 'نوع الفئة'],
   questions: ['الكود', 'الفئة', 'النوع', 'النقط', 'السؤال', 'ميديا السؤال (لينك)', 'الإجابة',
     'ميديا الإجابة (لينك)', 'مفعّل', 'الحالة'],
 };
@@ -33,7 +33,7 @@ var HEADERS = {
 var COL = {
   sections: { code: 1, nameAr: 2, nameEn: 3, sort: 4, active: 5, status: 6, label: 7 },
   categories: { code: 1, section: 2, nameAr: 3, nameEn: 4, descAr: 5, descEn: 6, image: 7, sort: 8,
-    active: 9, status: 10, label: 11 },
+    active: 9, status: 10, label: 11, mode: 12 },
   questions: { code: 1, category: 2, kind: 3, value: 4, question: 5, questionMedia: 6, answer: 7,
     answerMedia: 8, active: 9, status: 10 },
 };
@@ -45,6 +45,8 @@ var CODE_FORMAT = {
 };
 
 var KINDS = { 'مدفوع': 'paid', 'مجاني': 'free', 'تجريبي': 'preview' };
+// Category mode (empty = عادي). In a «تمثيل» category every question is a word to act out.
+var MODES = { 'عادي': 'standard', 'تمثيل': 'acting' };
 var POINT_VALUES = ['200', '400', '600'];      // must match app_settings.point_values
 var MAX_ROWS = 4000;                            // rows prepared with dropdowns (3,350 questions at launch)
 var MB = 1024 * 1024;
@@ -69,7 +71,7 @@ var BRAND = {
 // Column widths (px), in HEADERS order.
 var WIDTHS = {
   sections: [125, 220, 200, 80, 70, 260, 60],
-  categories: [125, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60],
+  categories: [125, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60, 100],
   questions: [125, 220, 90, 70, 340, 230, 260, 230, 70, 260],
 };
 
@@ -150,6 +152,8 @@ function setupSheet() {
     sections.getRange(2, COL.sections.label, MAX_ROWS, 1));
   setDropdownFromRange_(questions, COL.questions.category,
     categories.getRange(2, COL.categories.label, MAX_ROWS, 1));
+  setDropdownFromList_(categories, COL.categories.mode, Object.keys(MODES));
+  categories.getRange(2, COL.categories.mode, MAX_ROWS, 1).setHorizontalAlignment('center');
   setDropdownFromList_(questions, COL.questions.kind, Object.keys(KINDS));
   setDropdownFromList_(questions, COL.questions.value, POINT_VALUES);
 
@@ -190,7 +194,7 @@ function prepareHelpTab_(help) {
     ['space', ''],
     ['h', 'الخطوات'],
     ['row', '1. الأقسام', 'اكتب اسم القسم (زي «رياضة»). الكود بيتكتب لوحده.'],
-    ['row', '2. الفئات', 'اختار القسم، واكتب اسم الفئة ووصفها، وحط لينك صورتها.'],
+    ['row', '2. الفئات', 'اختار القسم، واكتب اسم الفئة ووصفها، وحط لينك صورتها. و«نوع الفئة» آخر عمود: سيبه فاضي (عادي) أو اختار «تمثيل».'],
     ['row', '3. الأسئلة', 'اختار الفئة والنوع والنقط، واكتب السؤال والإجابة. والصورة أو الصوت أو الفيديو اختياري (لينك).'],
     ['row', '4. النشر', 'من تاب «النشر» علّم على «انشر». وبعدها شوف عمود «الحالة» في كل صف.'],
     ['space', ''],
@@ -198,6 +202,10 @@ function prepareHelpTab_(help) {
     ['row', 'مدفوع', 'أسئلة الجيمات العادية. كل فئة محتاجة أسئلة كفاية من كل مستوى (200 و400 و600).'],
     ['row', 'مجاني', 'أسئلة الجيم المجاني الأول، ومنفصلة عن المدفوعة. 2 من كل مستوى لكل فئة على الأقل.'],
     ['row', 'تجريبي', 'سؤال واحد لكل فئة، بيظهر في زرار «جرّب» قبل الشراء. ومن غير نقط.'],
+    ['space', ''],
+    ['h', 'فئات التمثيل'],
+    ['row', 'نوع الفئة «تمثيل»', 'كل أسئلة الفئة كلمات تتمثّل. لاعب واحد بيشوف الكلمة (QR على الموبايل) ويمثّلها، وفريقه يخمّن.'],
+    ['row', 'السؤال والإجابة', 'اكتب الكلمة في «السؤال»، واكتبها تاني في «الإجابة». ونفس قواعد الأنواع والنقط.'],
     ['space', ''],
     ['h', 'الصور والفيديوهات والأصوات'],
     ['row', 'اللينك', 'لينك Google Drive (بعد Share ← Copy link) أو لينك مباشر لملف. ومينفعش يوتيوب أو إنستجرام أو تيك توك.'],
@@ -260,6 +268,9 @@ function prepareDataTab_(sheet, tab) {
   sheet.setRowHeight(1, 40);
   sheet.setFrozenRows(1);
   sheet.setFrozenColumns(1);
+  if (sheet.getMaxColumns() < headers.length) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), headers.length - sheet.getMaxColumns());
+  }
   if (sheet.getMaxRows() < MAX_ROWS + 1) {
     sheet.insertRowsAfter(sheet.getMaxRows(), MAX_ROWS + 1 - sheet.getMaxRows());
   }
@@ -564,11 +575,13 @@ function validate_(data) {
   data.categories.forEach(function (r) {
     if (!cell_(r, 'section')) r.error = 'ناقص: القسم';
     else if (!cell_(r, 'nameAr')) r.error = 'ناقص: الاسم عربي';
+    else if (cell_(r, 'mode') && !MODES[cell_(r, 'mode')]) r.error = 'نوع الفئة لازم يبقى «عادي» أو «تمثيل»';
     r.data = {
       code: r.code, section_code: codeFromLabel_(cell_(r, 'section')),
       name_ar: cell_(r, 'nameAr'), name_en: cell_(r, 'nameEn'),
       description_ar: cell_(r, 'descAr'), description_en: cell_(r, 'descEn'),
       sort: Number(cell_(r, 'sort')) || 0, is_active: r.v[r.cols.active - 1] === true,
+      mode: MODES[cell_(r, 'mode')] || 'standard',
     };
     r.media = { image: cell_(r, 'image') };
   });

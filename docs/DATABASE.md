@@ -98,6 +98,7 @@ The client edits content in a Google Sheet; see [GOOGLE_SHEETS.md](GOOGLE_SHEETS
 | Piece | What |
 |---|---|
 | `code` columns | `SEC-0001` / `CAT-0001` / `Q-00001` on sections, categories, questions (unique). The sheet upserts by code |
+| `categories.mode` | `standard` (default) or `acting`: every question is a word to act out; the app shows `question_text` as a QR code to the actor only. Sent by the sheet («نوع الفئة») and in `start_game` / `get_game` categories |
 | `private.media_files` | Which Drive file / link (and version) was copied to which Storage object, so it uploads once |
 | `content_media_plan(items)` | Service role only. Storage path per media reference + whether it still needs uploading |
 | `content_publish(payload)` | Service role only. Upserts by code, Arabic error per bad row, never deletes, keeps a played question's category / kind / value |
