@@ -27,8 +27,8 @@ erDiagram
 |---|---|---|
 | `profiles` | Name, phone (+country code, **unique**), birth date, role (`user`/`admin`) | Own row; can edit names only. Admins read all |
 | `app_settings` | Game numbers (6 categories, 200/400/600, free games, ...) as key/value | Everyone reads, admins write |
-| `sections`, `categories` | Content tree. Arabic names + optional English | Everyone reads active rows (works signed out), admins write |
-| `questions` | Question bank **with its answer** (`answer_text` is required). `kind` = `paid` / `free` / `preview`; `value` = 200/400/600 | **Admins only.** Users get questions and answers through RPCs |
+| `sections`, `categories` | Content tree. Arabic names + optional Franco (`name_franco`, `description_franco`; 0019 renamed the English columns) | Everyone reads active rows (works signed out), admins write |
+| `questions` | Question bank **with its answer** (`answer_text` is required; optional `question_text_franco` / `answer_text_franco`, 0019). `kind` = `paid` / `free` / `preview`; `value` = 200/400/600 | **Admins only.** Users get questions and answers through RPCs |
 | `games` | One game: names, scores, turn, status, `is_free`, picked helpers (`team1_helpers`, `team2_helpers`), used helpers (`team*_used_helpers`), armed ambush (`pending_ambush`), `state` (app snapshot) | Own rows, read only. Written by RPCs |
 | `game_categories` | The 6 categories of a game, by position | Own, read only |
 | `game_questions` | The 36 cells: slot, question, value, `answered_by` | Own, read only |
@@ -133,6 +133,7 @@ The client edits content in a Google Sheet; see [GOOGLE_SHEETS.md](GOOGLE_SHEETS
 | Piece | What |
 |---|---|
 | `code` columns | `SEC-0001` / `CAT-0001` / `Q-00001` on sections, categories, questions (unique). The sheet upserts by code |
+| Franco (0019) | The app speaks Arabic and Franco (Egyptian Arabic in Latin letters and digits). Every Franco column is optional and the app falls back to Arabic. The sheet's «فرانكو» columns publish them; `get_preview`, `start_game` / `get_game` (categories `name_franco`, cells `question_text_franco` / `answer_text_franco`) and `get_room_game` (categories, open question, reveal) return them. No English content is left |
 | `categories.mode` | `standard` (default) or `acting`: every question is a word to act out; the app shows `question_text` as a QR code to the actor only. Sent by the sheet («نوع الفئة») and in `start_game` / `get_game` categories |
 | `private.media_files` | Which Drive file / link (and version) was copied to which Storage object, so it uploads once |
 | `content_media_plan(items)` | Service role only. Storage path per media reference + whether it still needs uploading |

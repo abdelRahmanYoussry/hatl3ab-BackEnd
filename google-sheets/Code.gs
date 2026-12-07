@@ -22,20 +22,20 @@ var TABS = {
 };
 
 var HEADERS = {
-  sections: ['الكود', 'الاسم عربي', 'الاسم إنجليزي', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار'],
-  categories: ['الكود', 'القسم', 'الاسم عربي', 'الاسم إنجليزي', 'الوصف عربي', 'الوصف إنجليزي',
+  sections: ['الكود', 'الاسم عربي', 'الاسم فرانكو', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار'],
+  categories: ['الكود', 'القسم', 'الاسم عربي', 'الاسم فرانكو', 'الوصف عربي', 'الوصف فرانكو',
     'صورة الفئة (لينك)', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار', 'نوع الفئة'],
   questions: ['الكود', 'الفئة', 'النوع', 'النقط', 'السؤال', 'ميديا السؤال (لينك)', 'الإجابة',
-    'ميديا الإجابة (لينك)', 'مفعّل', 'الحالة'],
+    'ميديا الإجابة (لينك)', 'مفعّل', 'الحالة', 'السؤال فرانكو', 'الإجابة فرانكو'],
 };
 
 // 1-based column numbers.
 var COL = {
-  sections: { code: 1, nameAr: 2, nameEn: 3, sort: 4, active: 5, status: 6, label: 7 },
-  categories: { code: 1, section: 2, nameAr: 3, nameEn: 4, descAr: 5, descEn: 6, image: 7, sort: 8,
+  sections: { code: 1, nameAr: 2, nameFranco: 3, sort: 4, active: 5, status: 6, label: 7 },
+  categories: { code: 1, section: 2, nameAr: 3, nameFranco: 4, descAr: 5, descFranco: 6, image: 7, sort: 8,
     active: 9, status: 10, label: 11, mode: 12 },
   questions: { code: 1, category: 2, kind: 3, value: 4, question: 5, questionMedia: 6, answer: 7,
-    answerMedia: 8, active: 9, status: 10 },
+    answerMedia: 8, active: 9, status: 10, questionFranco: 11, answerFranco: 12 },
 };
 
 var CODE_FORMAT = {
@@ -72,7 +72,7 @@ var BRAND = {
 var WIDTHS = {
   sections: [125, 220, 200, 80, 70, 260, 60],
   categories: [125, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60, 100],
-  questions: [125, 220, 90, 70, 340, 230, 260, 230, 70, 260],
+  questions: [125, 220, 90, 70, 340, 230, 260, 230, 70, 260, 340, 260],
 };
 
 var OK = '✓ اتنشر';
@@ -567,7 +567,7 @@ function validate_(data) {
   data.sections.forEach(function (r) {
     if (!cell_(r, 'nameAr')) r.error = 'ناقص: الاسم عربي';
     r.data = {
-      code: r.code, name_ar: cell_(r, 'nameAr'), name_en: cell_(r, 'nameEn'),
+      code: r.code, name_ar: cell_(r, 'nameAr'), name_franco: cell_(r, 'nameFranco'),
       sort: Number(cell_(r, 'sort')) || 0, is_active: r.v[r.cols.active - 1] === true,
     };
   });
@@ -578,8 +578,8 @@ function validate_(data) {
     else if (cell_(r, 'mode') && !MODES[cell_(r, 'mode')]) r.error = 'نوع الفئة لازم يبقى «عادي» أو «تمثيل»';
     r.data = {
       code: r.code, section_code: codeFromLabel_(cell_(r, 'section')),
-      name_ar: cell_(r, 'nameAr'), name_en: cell_(r, 'nameEn'),
-      description_ar: cell_(r, 'descAr'), description_en: cell_(r, 'descEn'),
+      name_ar: cell_(r, 'nameAr'), name_franco: cell_(r, 'nameFranco'),
+      description_ar: cell_(r, 'descAr'), description_franco: cell_(r, 'descFranco'),
       sort: Number(cell_(r, 'sort')) || 0, is_active: r.v[r.cols.active - 1] === true,
       mode: MODES[cell_(r, 'mode')] || 'standard',
     };
@@ -599,6 +599,7 @@ function validate_(data) {
       code: r.code, category_code: codeFromLabel_(cell_(r, 'category')), kind: kind,
       value: kind === 'preview' ? null : Number(value),
       question_text: cell_(r, 'question'), answer_text: cell_(r, 'answer'),
+      question_text_franco: cell_(r, 'questionFranco'), answer_text_franco: cell_(r, 'answerFranco'),
       is_active: r.v[r.cols.active - 1] === true,
     };
     r.media = { question_media: cell_(r, 'questionMedia'), answer_media: cell_(r, 'answerMedia') };

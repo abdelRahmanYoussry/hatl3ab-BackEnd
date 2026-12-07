@@ -194,23 +194,23 @@ const acting = [
 // Sections and categories
 // ---------------------------------------------------------------------------
 export const sections = [
-  { code: "SEC-9001", name_ar: "تحديات الميديا", name_en: "Media challenges", sort: 1 },
-  { code: "SEC-9002", name_ar: "مصر في القلب", name_en: "Egypt at heart", sort: 2 },
+  { code: "SEC-9001", name_ar: "تحديات الميديا", name_franco: "Ta7addeyat el media", sort: 1 },
+  { code: "SEC-9002", name_ar: "مصر في القلب", name_franco: "Masr fel 2alb", sort: 2 },
 ];
 
 export const categories = [
-  { code: "CAT-9001", section_code: "SEC-9001", name_ar: "ألغاز الأرقام", name_en: "Number puzzles", color: "0x1E2A5A",
-    description_ar: "سلاسل أرقام بالصور: اعرف القاعدة وكمّل.", description_en: "Number sequences in pictures.", questions: numbers },
-  { code: "CAT-9002", section_code: "SEC-9001", name_ar: "ودنك معانا", name_en: "Listen up", color: "0x5A1E4A",
-    description_ar: "صفارات وأصوات: ركّز بودنك.", description_en: "Beeps and sounds: listen closely.", questions: sounds },
-  { code: "CAT-9003", section_code: "SEC-9001", name_ar: "ركّز في الفيديو", name_en: "Watch closely", color: "0x1E5A3A",
-    description_ar: "فيديوهات قصيرة بمربعات ملوّنة: ركّز في الألوان والعدد.", description_en: "Short videos with colored squares.", questions: video },
-  { code: "CAT-9004", section_code: "SEC-9002", name_ar: "أكلات مصرية", name_en: "Egyptian food", color: "0x8A4B12",
-    description_ar: "من الكشري للعرقسوس.", description_en: "From koshari to licorice juice.", questions: food },
-  { code: "CAT-9005", section_code: "SEC-9002", name_ar: "أمثال شعبية", name_en: "Egyptian proverbs", color: "0x4A3A8A",
-    description_ar: "كمّل المثل المصري.", description_en: "Finish the Egyptian proverb.", questions: proverbs },
-  { code: "CAT-9006", section_code: "SEC-9002", name_ar: "جغرافيا مصر", name_en: "Egypt geography", color: "0x0E6A7A",
-    description_ar: "محافظات وبحور وجبال.", description_en: "Governorates, seas and mountains.", questions: geography },
-  { code: "CAT-9007", section_code: "SEC-9002", name_ar: "مثّلها", name_en: "Act it out", color: "0x7A1E1E", mode: "acting",
-    description_ar: "لاعب يمثّل الكلمة وفريقه يخمّن.", description_en: "One player acts the word out, the team guesses.", questions: acting },
+  { code: "CAT-9001", section_code: "SEC-9001", name_ar: "ألغاز الأرقام", name_franco: "Alghaz el ar2am", color: "0x1E2A5A",
+    description_ar: "سلاسل أرقام بالصور: اعرف القاعدة وكمّل.", description_franco: "Selselet ar2am bel sowar: e3raf el 2a3da w kammel.", questions: numbers },
+  { code: "CAT-9002", section_code: "SEC-9001", name_ar: "ودنك معانا", name_franco: "Wdnak ma3ana", color: "0x5A1E4A",
+    description_ar: "صفارات وأصوات: ركّز بودنك.", description_franco: "Saffarat w aswat: rakkez b wdnak.", questions: sounds },
+  { code: "CAT-9003", section_code: "SEC-9001", name_ar: "ركّز في الفيديو", name_franco: "Rakkez fel video", color: "0x1E5A3A",
+    description_ar: "فيديوهات قصيرة بمربعات ملوّنة: ركّز في الألوان والعدد.", description_franco: "Videohat 2osayara b moraba3at metlawena: rakkez fel alwan wel 3add.", questions: video },
+  { code: "CAT-9004", section_code: "SEC-9002", name_ar: "أكلات مصرية", name_franco: "Aklat masreya", color: "0x8A4B12",
+    description_ar: "من الكشري للعرقسوس.", description_franco: "Men el koshary lel 3er2soos.", questions: food },
+  { code: "CAT-9005", section_code: "SEC-9002", name_ar: "أمثال شعبية", name_franco: "Amsal sha3beya", color: "0x4A3A8A",
+    description_ar: "كمّل المثل المصري.", description_franco: "Kammel el masal el masry.", questions: proverbs },
+  { code: "CAT-9006", section_code: "SEC-9002", name_ar: "جغرافيا مصر", name_franco: "Gografyet Masr", color: "0x0E6A7A",
+    description_ar: "محافظات وبحور وجبال.", description_franco: "Mo7afzat w bo7oor w gebal.", questions: geography },
+  { code: "CAT-9007", section_code: "SEC-9002", name_ar: "مثّلها", name_franco: "Massel-ha", color: "0x7A1E1E", mode: "acting",
+    description_ar: "لاعب يمثّل الكلمة وفريقه يخمّن.", description_franco: "La3eb ymassel el kelma w fare2o y5ammen.", questions: acting },
 ];
