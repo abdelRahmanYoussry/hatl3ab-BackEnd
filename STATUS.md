@@ -248,7 +248,11 @@
   - **ملحوظة:** 3 Tests حقيقية قديمة بتفشل على الـ Local بـ 503 عشان `edge_runtime` واقف عندنا (مسح الحساب بيستخدم Edge Function). مش من الشغل ده.
 
 ## الناقص
-- **حساب Supabase بتاع العميل (7 ديسمبر):** العميل عمل حساب وOrganization اسمها `Hatl3ab` باسم حساب اللعبة، وفعّل Pro. ✅ **بعتلنا دعوة على الـ Organization واتقبلت (7 ديسمبر).** الجاي: مشروع الـ Prod عنده، والـ `hatl3ab-dev` يفضل للتجربة.
+- **حساب Supabase بتاع العميل (7 ديسمبر):** العميل عمل حساب وOrganization اسمها `Hatl3ab` باسم حساب اللعبة، وفعّل Pro. ✅ **بعتلنا دعوة على الـ Organization واتقبلت (7 ديسمبر)**، وإحنا فيها Administrator.
+  - **مشروع الـ Prod:** العميل عمله، والـ Ref بتاعه `orasqbkqmkcsabumtjqm`، في Frankfurt.
+  - **اتقرر:** مشروعين منفصلين، مش Branches. الشغل كله على `hatl3ab-dev`، والرفع على الـ Prod بـ `npm run prod` بس. الخطوات في `docs/CLOUD_SETUP.md` («مشروع الـ Prod»).
+  - `npm run prod -- check` اشتغل: الـ Prod فاضي، ومستني الـ 19 Migration كلها.
+  - **الجاي:** `push`، و`functions`، و`secret`، وإعدادات الـ Auth والـ SMTP يدوي، وبعدين نجرّب.
 - ✅ **إيميل كود «نسيت كلمة السر» على الـ Cloud Dev (7 ديسمبر):**
   - SMTP بتاع جيميل اللعبة اتظبط من الـ Dashboard، والباسورد مش في الريبو.
   - قالب الكود اتحط يدويًا في **Templates ← Reset Password**.

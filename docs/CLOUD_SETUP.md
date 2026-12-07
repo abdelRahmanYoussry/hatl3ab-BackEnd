@@ -5,7 +5,7 @@
 | المشروع | الغرض | الداتا |
 |---|---|---|
 | `hatl3ab-dev` | التجربة، وربط الموبايل أثناء التطوير | فيه الداتا التجريبية (`seed.sql`) |
-| `hatl3ab-prod` (بعدين) | التطبيق الحقيقي | **مفيش Seed**. المحتوى بييجي من الـ Google Sheet بس |
+| `hatl3ab-prod` (عند العميل) | التطبيق الحقيقي | **مفيش Seed**. المحتوى بييجي من الـ Google Sheet بس. خطواته في آخر الملف («مشروع الـ Prod») |
 
 ---
 
@@ -139,3 +139,30 @@ npx supabase secrets set --remote CONTENT_PUBLISH_SECRET=<long-random-string>
 | كلمة سر النشر | محفوظة محليًا في `supabase/.env.cloud` (مش بتترفع على GitHub) |
 | اللي ناقص | قالب إيميل الكود (محتاج SMTP) |
 | محتوى التجربة | 6 فئات بأكواد `CAT-9001` لـ `CAT-9006`، فيها صور وأصوات وفيديوهات، ومنشورة بـ `npm run demo:publish -- cloud`. **للتجربة بس، وعمرها ما تتنشر على الـ Prod** |
+
+## مشروع الـ Prod
+| الحاجة | القيمة |
+|---|---|
+| الاسم | مشروع العميل في Organization بتاعته (Pro)، وإحنا فيها **Administrator** |
+| Project Ref | `orasqbkqmkcsabumtjqm` |
+| Region | Central EU (Frankfurt) `eu-central-1` |
+| URL | `https://orasqbkqmkcsabumtjqm.supabase.co` |
+| كلمة سر النشر | محفوظة محليًا في `supabase/.env.prod` (مش بتترفع على GitHub) |
+
+**اتقرر (7 ديسمبر):** مشروعين منفصلين، مش Branches. الريبو **يفضل مربوط بالـ Dev**، والشغل كله عليه. ولما نحب نرفع على الـ Prod، نستخدم `npm run prod` بس:
+
+| الأمر | بيعمل إيه |
+|---|---|
+| `npm run prod -- check` | بيوريك الـ Migrations اللي ناقصة على الـ Prod. **ما بيغيّرش حاجة** |
+| `npm run prod -- push` | بيرفع الـ Migrations دي (**من غير Seed أبدًا**) |
+| `npm run prod -- functions` | بيرفع `delete-account` و`content-publish`. دوال الشراء بعد ما حسابات المتاجر تيجي |
+| `npm run prod -- secret` | بيعمل كلمة سر نشر جديدة، ويحفظها في `supabase/.env.prod`، ويرفعها |
+
+- كل أمر بيكتب الـ Ref بتاع الـ Prod صريح، وبيطلب منك تكتب `prod` قبل ما يغيّر أي حاجة.
+- **ما تعملش `supabase link` على الـ Prod**، عشان `db push --remote` العادي يفضل رايح على الـ Dev.
+- **ما تستخدمش `config push` على الـ Prod.** الإعدادات دي بتتعمل يدوي من الـ Dashboard مرة واحدة:
+  - **Authentication ← Sign In / Providers ← Email:** Confirm email = **Off**. وSecure password change = Off. وMinimum password length = **8**، وPassword requirements = **Letters and digits**. وEmail OTP length = **6**، وEmail OTP expiration = **3600**.
+  - **Authentication ← SMTP:** SMTP بتاع جيميل اللعبة (زي الـ Dev). الباسورد في الـ Dashboard بس.
+  - **Authentication ← Emails ← Reset Password:** الـ Subject والقالب من `supabase/templates/recovery.html`.
+  - **Authentication ← URL Configuration:** نسيبها لحد ما نحتاج لينكات (التطبيق بيستخدم الكود بس).
+- **التأكد:** تسجيل حساب، و«نسيت كلمة السر»، وجيم، والنشر من شيت العميل.
