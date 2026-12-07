@@ -12,9 +12,12 @@
     "seed:build": "node scripts/content-json-to-seed.mjs",
     "functions:serve": "supabase functions serve",
     "fn:test": "node supabase/tests/functions/purchases.test.mjs",
-    "demo:publish": "node scripts/demo-content/publish.mjs"
+    "demo:publish": "node scripts/demo-content/publish.mjs",
+    "rt:test": "node supabase/tests/realtime/online_play.test.mjs"
   },
   "devDependencies": {
-    "supabase": "3.5.0"
+    "@supabase/supabase-js": "^2.109.0",
+    "supabase": "3.5.0",
+    "ws": "^8.23.1"
   }
 }
