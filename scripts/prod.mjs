@@ -32,6 +32,62 @@ async function confirm(what) {
   }
 }
 
+// Signs up a throwaway account with the email and password YOU type, checks
+// what a new player sees, sends the reset-password code email, then deletes the account.
+async function smoke() {
+  const { createClient } = await import('@supabase/supabase-js');
+  const keys = JSON.parse(
+    spawnSync('npx', ['supabase', 'projects', 'api-keys', remote, '-o', 'json'], {
+      encoding: 'utf8', shell: process.platform === 'win32',
+    }).stdout.replace(/^[^[]*/, ''),
+  );
+  const publishable = keys.find((k) => k.type === 'publishable')?.api_key;
+  if (!publishable) throw new Error('No publishable key on the prod project');
+
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const email = (await rl.question('Test email (a real inbox, to get the code): ')).trim();
+  const password = await rl.question('Test password (8+ letters and digits, typed by you): ');
+  rl.close();
+
+  const db = createClient(`https://${PROD_REF}.supabase.co`, publishable, { auth: { persistSession: false } });
+  let failures = 0;
+  const check = (ok, label, extra = '') => {
+    if (!ok) failures++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${extra ? '  -> ' + extra : ''}`);
+  };
+
+  const signUp = await db.auth.signUp({
+    email, password,
+    options: { data: {
+      first_name: 'Prod', last_name: 'Check', country_code: '+20',
+      phone: '19' + String(Date.now()).slice(-8), birth_date: '1995-01-01', terms_accepted: true,
+    } },
+  });
+  check(!signUp.error && !!signUp.data.session, 'sign up logs in at once (no email confirmation)', signUp.error?.message);
+  if (!signUp.data.session) process.exit(1);
+
+  const profile = await db.from('profiles').select('first_name').eq('id', signUp.data.user.id).single();
+  check(profile.data?.first_name === 'Prod', 'the profile is created', profile.error?.message);
+  const settings = await db.from('app_settings').select('key');
+  check((settings.data?.length ?? 0) > 0, 'game settings are readable', settings.error?.message ?? `${settings.data?.length} keys`);
+  const packages = await db.from('packages').select('product_id').eq('is_active', true);
+  check(!packages.error, 'store packages are readable', packages.error?.message ?? `${packages.data.length} active`);
+  const sections = await db.from('sections').select('code');
+  check(!sections.error, 'the catalog is readable (empty until the client sheet publishes)',
+    sections.error?.message ?? `${sections.data.length} sections`);
+  const plays = await db.rpc('remaining_plays');
+  check(!plays.error, 'free games / balance', plays.error?.message ?? JSON.stringify(plays.data));
+
+  const reset = await db.auth.resetPasswordForEmail(email);
+  check(!reset.error, 'the reset-password code email is sent (check the inbox and the template)', reset.error?.message);
+
+  const del = await db.functions.invoke('delete-account', { method: 'POST' });
+  check(!del.error, 'the account deletes itself (delete-account function)', del.error?.message);
+
+  console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
+  process.exit(failures ? 1 : 0);
+}
+
 const remote = `--remote=${PROD_REF}`;
 const step = process.argv[2];
 
@@ -63,7 +119,11 @@ switch (step) {
     break;
   }
 
+  case 'smoke':
+    await smoke();
+    break;
+
   default:
-    console.log('Usage: npm run prod -- <check|push|functions|secret>');
+    console.log('Usage: npm run prod -- <check|push|functions|secret|smoke>');
     process.exit(1);
 }
