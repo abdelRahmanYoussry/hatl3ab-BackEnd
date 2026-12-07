@@ -19,7 +19,7 @@
 
 ## الباك إند (Supabase)
 - **Cloud Dev:** مشروع `hatl3ab-dev`، في Organization اسمها `Hatl3ab` (Free)، على Mumbai، والـ URL هو `https://dtyqroezsxgozmipbbmv.supabase.co`.
-- **19 Migration** و**344 pgTAP Test** عدّوا كلهم (كلهم مرفوعين على الـ Cloud Dev، و0019 اترفع 7 ديسمبر)، و**27 Test** لدوال الشراء، وTest Realtime للعب أونلاين (`npm run rt:test`).
+- **20 Migration** و**429 pgTAP Test** عدّوا كلهم (لحد 0019 مرفوعين على الـ Cloud Dev والـ Prod، و0020 لسه)، و**27 Test** لدوال الشراء، وTest Realtime للعب أونلاين (`npm run rt:test`).
 - **الجداول:**
   - `profiles`: التليفون Unique.
   - `sections` و`categories` و`questions`:
@@ -252,7 +252,11 @@
   - **مشروع الـ Prod:** العميل عمله، والـ Ref بتاعه `orasqbkqmkcsabumtjqm`، في Frankfurt.
   - **اتقرر:** مشروعين منفصلين، مش Branches. الشغل كله على `hatl3ab-dev`، والرفع على الـ Prod بـ `npm run prod` بس. الخطوات في `docs/CLOUD_SETUP.md` («مشروع الـ Prod»).
   - ✅ **اترفع (7 ديسمبر):** الـ 19 Migration (من غير Seed)، ودالتين (`delete-account` و`content-publish`)، وكلمة سر النشر (محفوظة في `supabase/.env.prod`).
-  - **الجاي:** إعدادات الـ Auth والـ SMTP وقالب الكود يدوي، وبعدين نجرّب (تسجيل، ونسيت كلمة السر، وجيم، ونشر من شيت العميل).
+  - ✅ **إعدادات الـ Auth، والـ SMTP بتاع جيميل اللعبة، وقالب الكود:** اتعملوا يدوي من الـ Dashboard.
+  - **أول تجربة (`npm run prod -- smoke`):** التسجيل، وإيميل الكود (وصل)، ومسح الحساب نجحوا. بس قراية الجداول فشلت بـ «permission denied».
+    - **السبب:** مشاريع Supabase الجديدة ما بتدّيش التطبيق صلاحيات على الجداول لوحدها، والـ Dev (مشروع أقدم) بيدّيها. فالـ Migrations كانت معتمدة على ده من غير ما نعرف.
+    - **الحل:** Migration 0020 (`explicit_api_grants`): بيكتب صلاحيات الـ Dev صريحة جدول جدول، وأي دالة جديدة لازم صلاحيتها تتكتب. ومعاه 85 Test. وعلى الـ Dev والـ Local ما بيغيّرش حاجة.
+  - **الجاي:** نرفع 0020 على الـ Dev والـ Prod، ونعيد `smoke`، وبعدين شيت العميل وجيم كامل.
 - ✅ **Google Play Console (7 ديسمبر):** العميل ضافنا على حسابه (Hatl3ab، **Personal account**)، ولسه مفيش تطبيق.
   - **الحساب الشخصي:** لازم **Closed Testing بـ 12 Tester على الأقل لمدة 14 يوم** قبل ما نقدر نطلب النشر للناس. فنبدأه بدري.
   - **الـ Package Name** (دلوقتي `com.hatl3ab.hatl3ab`) **بيتثبت للأبد مع أول AAB يترفع.**

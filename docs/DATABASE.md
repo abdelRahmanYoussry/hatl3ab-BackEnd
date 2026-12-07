@@ -99,6 +99,11 @@ presence there, and phones cannot broadcast.
 
 ## Rules worth knowing
 
+- **Grants are explicit (0020):** new Supabase projects give the API roles no table privileges,
+  so never rely on project defaults. Tables and sequences in `public` default to anon /
+  authenticated / service_role (RLS guards the rows); a new function is callable only by
+  service_role until its migration grants anon / authenticated. `13_api_grants` checks this.
+
 - **Sign-up:** `auth.signUp(email, password, data: { first_name, last_name, country_code, phone, birth_date, terms_accepted })`.
   A trigger creates the profile; bad data aborts the sign-up. No email confirmation in phase 1:
   sign-up returns a session right away.
