@@ -251,8 +251,8 @@
 - **حساب Supabase بتاع العميل (7 ديسمبر):** العميل عمل حساب وOrganization اسمها `Hatl3ab` باسم حساب اللعبة، وفعّل Pro. ✅ **بعتلنا دعوة على الـ Organization واتقبلت (7 ديسمبر)**، وإحنا فيها Administrator.
   - **مشروع الـ Prod:** العميل عمله، والـ Ref بتاعه `orasqbkqmkcsabumtjqm`، في Frankfurt.
   - **اتقرر:** مشروعين منفصلين، مش Branches. الشغل كله على `hatl3ab-dev`، والرفع على الـ Prod بـ `npm run prod` بس. الخطوات في `docs/CLOUD_SETUP.md` («مشروع الـ Prod»).
-  - `npm run prod -- check` اشتغل: الـ Prod فاضي، ومستني الـ 19 Migration كلها.
-  - **الجاي:** `push`، و`functions`، و`secret`، وإعدادات الـ Auth والـ SMTP يدوي، وبعدين نجرّب.
+  - ✅ **اترفع (7 ديسمبر):** الـ 19 Migration (من غير Seed)، ودالتين (`delete-account` و`content-publish`)، وكلمة سر النشر (محفوظة في `supabase/.env.prod`).
+  - **الجاي:** إعدادات الـ Auth والـ SMTP وقالب الكود يدوي، وبعدين نجرّب (تسجيل، ونسيت كلمة السر، وجيم، ونشر من شيت العميل).
 - ✅ **Google Play Console (7 ديسمبر):** العميل ضافنا على حسابه (Hatl3ab، **Personal account**)، ولسه مفيش تطبيق.
   - **الحساب الشخصي:** لازم **Closed Testing بـ 12 Tester على الأقل لمدة 14 يوم** قبل ما نقدر نطلب النشر للناس. فنبدأه بدري.
   - **الـ Package Name** (دلوقتي `com.hatl3ab.hatl3ab`) **بيتثبت للأبد مع أول AAB يترفع.**
