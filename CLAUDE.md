@@ -11,6 +11,25 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Show the plan and wait for approval before schema changes.
 - Commit after each step; **push only when the user says so**.
 - No keys or secrets in the repo. The Supabase project and store accounts belong to the client.
+- Start every session by reading `STATUS.md` ("إحنا فين دلوقتي"): it is where the project stands.
+
+## Supabase projects (2026-12-07)
+| Project | Ref | Region | Org | Use |
+|---|---|---|---|---|
+| hatl3ab-dev | `dtyqroezsxgozmipbbmv` | Mumbai | ours (Free) | testing, has seed/demo data |
+| prod | `orasqbkqmkcsabumtjqm` | Frankfurt | the client's (Pro); we are Administrator | the real app, never seeded |
+
+- Two separate projects, not branches (user's decision). The repo stays **linked to dev**; never
+  `supabase link` to prod.
+- CLI 3.5 targets the LOCAL stack by default: pass `--remote` for dev (`npx supabase db push --remote`).
+- Prod only through `npm run prod -- check|push|functions|secret|smoke` (`scripts/prod.mjs`): it
+  passes the prod ref, never seeds, and asks the user to type `prod`. **The user runs pushes
+  himself**; `check` and read-only queries (`npx supabase db query --read-only --remote=<ref> -f file.sql`) are fine.
+- Never `supabase config push` to a cloud project: auth settings, Gmail SMTP and the recovery
+  template are set by hand in the Dashboard (would be wiped).
+- Prod secrets: `supabase/.env.prod` (git-ignored) holds the content-publish secret.
+- Prod still lacks: store packages (after prices/stores), purchase functions and their secrets,
+  the client's content sheet.
 
 ## Layout
 - `supabase/migrations/` — the whole schema, in order. Never edit a migration already pushed
@@ -27,14 +46,18 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Every public table has RLS. App users never write game/billing tables directly; RPCs do.
 - RPCs: `security definer`, `set search_path = ''`, fully qualified names, check the caller
   with `private.require_user()` / `private.require_admin()`, fail with `private.fail('<code>')`.
-- Execute on public functions is revoked by default; grant each RPC explicitly.
+- Grants are explicit (0020): new Supabase projects (prod) give the API roles nothing by default.
+  New tables in `public` default to anon/authenticated/service_role (RLS guards rows); a new
+  function is callable only by service_role, so grant each RPC to anon/authenticated explicitly.
+  `13_api_grants` and CI catch a missing grant.
+- Content has Arabic and optional Franco texts (`*_franco` columns, 0019); no English.
 - Game numbers live in `public.app_settings`, not hard-coded.
 - Content comes from the client's Google Sheet (google-sheets/Code.gs -> content-publish -> content_publish). Never delete content rows; hide with is_active.
 
 ## Decisions (2026-11-30)
 - Local Supabase in Docker first; cloud later, in an organization that can be handed to the client.
 - Answers are sent with `start_game` so a game survives losing the internet.
-- Provisional: a paid question counts as played when the game starts.
+- A paid question counts as played when its cell is opened (decided 2026-12-06, migration 0017).
 - Sign-up fields: first/last name, email, phone + country code (unique), birth date, password,
   terms. No email confirmation in phase 1 (decided 2026-11-30). Forgot password emails a
   6-digit code that the user types in the app (no link).
@@ -59,11 +82,16 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Numbers are Western digits (200). The whole app is landscape, phones included.
 - Manual score adjust in steps of 100 (`score_step`).
 - `exhausted_category_policy` stays `recycle_oldest`.
-- A question counts as played when the game starts.
 - Password policy stays min 8, letters + digits.
 
+## Decided 2026-12-07
+- Languages: Arabic and Franco only (English stays in the mobile code, unused).
+- Emails go through the game's Gmail SMTP (App Password set in the Dashboard only, never in chat or repo).
+- Google Play: the client's personal developer account; package `com.hatl3ab.hatl3ab` is final.
+- CI (`.github/workflows/ci.yml`): local Supabase, all pgTAP tests, lint, Realtime test.
+
 ## Open questions (do not close them yourself)
-- SMTP provider for production emails (client's choice and subscription).
+- Gifting rules; how much content gets Franco; video share and games per month (cost); spend cap.
 - Refunds: remove all games of the refunded pack (current, balance may go negative; provisional) vs only unplayed ones.
 - "10 seconds for the other team" button; final helper names; mini games; online mode.
 
@@ -76,4 +104,5 @@ npm run db:test
 npm run fn:test
 npm run rt:test
 npm run demo:publish -- local   # demo content (test data only, codes 9xxx)
+npm run prod -- check           # migrations prod is missing (changes nothing)
 ```
