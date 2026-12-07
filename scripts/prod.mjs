@@ -73,7 +73,7 @@ async function smoke() {
   check(profile.data?.first_name === 'Prod', 'the profile is created', profile.error?.message);
   const settings = await db.from('app_settings').select('key');
   check((settings.data?.length ?? 0) > 0, 'game settings are readable', settings.error?.message ?? `${settings.data?.length} keys`);
-  const packages = await db.from('packages').select('product_id').eq('is_active', true);
+  const packages = await db.from('packages').select('android_product_id').eq('is_active', true);
   check(!packages.error, 'store packages are readable', packages.error?.message ?? `${packages.data.length} active`);
   const sections = await db.from('sections').select('code');
   check(!sections.error, 'the catalog is readable (empty until the client sheet publishes)',
