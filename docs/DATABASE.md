@@ -36,6 +36,8 @@ erDiagram
 | `packages` | Store packages (1/2/3 games), product ids, reference price | Everyone reads active, admins write |
 | `purchases` | Verified store purchases. `store_transaction_id` is unique | Own, read only. Written by the edge function |
 | `balance_ledger` | +games (purchase/admin) and −1 per paid game start | Own, read only. Written by RPCs |
+| `room_questions` | Online (0018): one row per opened cell: asking / answering team, ambush, bounceBack, twoAnswers, benched player, countdown, reveal, verdict | Nobody directly: room RPCs only |
+| `room_answers` | Online (0018): each team's typed answer per cell, hidden until reveal | Nobody directly: room RPCs only |
 | `rooms` | Online room (0016): code `HT-1234` (unique while open), owner (can move), status `lobby` / `playing` / `finished`, the owner's game setup, `game_id` once started, reveal seconds | Nobody directly: room RPCs only |
 | `room_members` | Players of a room: team, captain (one per team), `joined_at`, `last_seen_at` (heartbeat) | Nobody directly: room RPCs only |
 | `private.free_game_claims` | SHA-256 of email & phone of people who used their free game | Nobody via the API |
@@ -59,6 +61,14 @@ erDiagram
 | `set_captain(room_id, user_id)` | owner | That player becomes their team's captain |
 | `leave_room(room_id)` | member | Leave for good; the last one out closes the room and its game |
 | `start_room(room_id)` | owner | Both teams need a player. Charges the owner one game (`start_game`). Phones get no answers |
+| `get_room_game(room_id)` | member | (0018) Board (no question text), scores, turn, helpers, `waiting_for`, `server_now`, and the open question in `active`: its text (left out for a benched viewer), timers, `sent` per team, `my_answers`; after the reveal, `reveal` holds the right answer and both teams' answers. Works after the game ended |
+| `pick_cell(room_id, slot)` | turn team's captain | Opens a cell, applies an armed ambush, starts the `reveal_seconds` countdown, records the question as played for the payer. `room_waiting` while a dropped player is inside the reconnect window |
+| `use_room_helper(room_id, helper, target_user?)` | turn team's captain | `ambush` on the board; `callFriend` (+`call_friend_seconds` to the countdown), `twoAnswers`, `benchPlayer` (a player of the other team), `bounceBack` (only before the asking team sent) on the open question |
+| `submit_answer(room_id, answers[])` | member | The team's answer, first send is final; two with `twoAnswers`; 1–200 chars each. Revealed as soon as every team that may answer sent |
+| `reveal_if_due(room_id)` | member | Reveals when the countdown is over (phones call it at zero) |
+| `judge(room_id, answered_by)` | owner | After the reveal: `team1` / `team2` / `nobody`, scored like `GameEngine` (bounceBack: only the bounced-to team can win, `nobody` costs it; ambush). Turn passes; the 36th verdict ends the game |
+| `adjust_room_score(room_id, team, steps)` | owner | `steps * score_step` |
+| `finish_room(room_id)` | owner | Ends the room and its game |
 | `admin_dashboard(from?, to?)` | admin | Users, games sold/played, revenue, top categories |
 | `admin_adjust_balance(user_id, delta, note?)` | admin | Give/take games |
 | `admin_set_role(user_id, role)` | admin | Make/remove admins |
@@ -71,7 +81,9 @@ Errors come back as Postgres error `P0001` with a stable code as the message:
 `game_finished`, `negative_score_not_allowed`, `invalid_answers`, `preview_not_found`,
 `unknown_product`, `purchase_not_found`, `invalid_argument`,
 `room_not_found`, `room_full`, `team_full`, `room_not_in_lobby`, `room_teams_incomplete`,
-`room_code_unavailable`, `room_game`.
+`room_code_unavailable`, `room_game`, `room_not_playing`, `room_waiting`, `question_open`,
+`no_open_question`, `cell_closed`, `answers_closed`, `answer_already_sent`, `not_revealed`,
+`invalid_verdict`.
 
 **Realtime (online rooms):** the server broadcasts `room_changed` (`{room_id, event}`) on the private channel
 `room:<code>` after every change; phones then call `get_room`. Only room members may subscribe or track
@@ -105,8 +117,7 @@ presence there, and phones cannot broadcast.
   the game frees them at once. `remaining_plays` counts only questions neither played nor held.
   When a tier runs out, `exhausted_category_policy` decides: `recycle_oldest` (default: played
   questions oldest first, then held ones) or `lock`.
-  Phase B note: room games cannot call `save_game_progress`, so online play must record opened
-  questions itself.
+  Room games cannot call `save_game_progress`; `pick_cell` records the opened question instead.
 - **Balance:** never stored as a number; it is `sum(delta)` of the ledger, so it is auditable.
 - **Account deletion:** deletes profile, games, history and balance. Purchases stay with
   `user_id = null` for revenue reports. The remaining balance is lost.
