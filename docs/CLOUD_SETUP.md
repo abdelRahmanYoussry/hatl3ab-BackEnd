@@ -157,6 +157,7 @@ npx supabase secrets set --remote CONTENT_PUBLISH_SECRET=<long-random-string>
 | `npm run prod -- push` | بيرفع الـ Migrations دي (**من غير Seed أبدًا**) |
 | `npm run prod -- functions` | بيرفع `delete-account` و`content-publish`. دوال الشراء بعد ما حسابات المتاجر تيجي |
 | `npm run prod -- secret` | بيعمل كلمة سر نشر جديدة، ويحفظها في `supabase/.env.prod`، ويرفعها |
+| `npm run prod -- smoke` | بيعمل حساب تجربة بإيميل وباسورد **انت اللي بتكتبهم**، ويتأكد من اللي اللاعب الجديد بيشوفه، ويبعت إيميل كود «نسيت كلمة السر»، وبعدين يمسح الحساب |
 
 - كل أمر بيكتب الـ Ref بتاع الـ Prod صريح، وبيطلب منك تكتب `prod` قبل ما يغيّر أي حاجة.
 - **ما تعملش `supabase link` على الـ Prod**، عشان `db push --remote` العادي يفضل رايح على الـ Dev.
