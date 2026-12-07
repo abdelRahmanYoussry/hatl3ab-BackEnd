@@ -13,7 +13,8 @@
     "functions:serve": "supabase functions serve",
     "fn:test": "node supabase/tests/functions/purchases.test.mjs",
     "demo:publish": "node scripts/demo-content/publish.mjs",
-    "rt:test": "node supabase/tests/realtime/online_play.test.mjs"
+    "rt:test": "node supabase/tests/realtime/online_play.test.mjs",
+    "prod": "node scripts/prod.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.109.0",
