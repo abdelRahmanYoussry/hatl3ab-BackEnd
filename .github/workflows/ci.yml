@@ -1,0 +1,48 @@
+# Runs on every pull request and on every push to main: starts a local
+# Supabase from the migrations and the seed, then runs the pgTAP tests, the
+# lint and the Realtime test. Never touches the cloud projects.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: migrations, pgTAP, lint, Realtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Local secrets (example values only)
+        run: cp supabase/.env.example supabase/.env
+
+      # Only what the tests use: Postgres, Auth, PostgREST, Realtime, Storage, Kong.
+      - name: Start Supabase
+        run: npx supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor,edge-runtime,postgres-meta
+
+      - name: pgTAP tests
+        run: npx supabase test db
+
+      - name: Lint
+        run: npx supabase db lint --level error --fail-on error
+
+      - name: Realtime test
+        run: npm run rt:test
+
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup
