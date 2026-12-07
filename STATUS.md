@@ -343,5 +343,6 @@
 | `docs/GOOGLE_SHEETS.md` | إدارة المحتوى من الشيت |
 | `docs/CLOUD_SETUP.md` | مشروع الـ Cloud والـ Life Cycle |
 | `docs/STORE_SETUP.md` | إعداد الشراء في Google Play وApp Store (للعميل) |
+| `docs/GOOGLE_PLAY_RELEASE.md` | أول رفع على جوجل بلاي: كل الخانات، وData safety، والتجربة المقفولة، ومسودة سياسة الخصوصية |
 | `docs/ONLINE_DESIGN.md` | خطة اللعب أونلاين: القرارات، والشاشات، والتقنية |
 | Business Spec v0.3 | قواعد اللعب والشاشات (مرفوع في الـ Project) |
