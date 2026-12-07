@@ -29,6 +29,7 @@ Create app
 | الخانة | القيمة |
 |---|---|
 | App name | هتلعب |
+| Package name | `com.hatl3ab.hatl3ab` (**نهائي، ومينفعش يتغيّر**) |
 | Default language | Arabic – ar |
 | App or game | Game |
 | Free or paid | Free |
