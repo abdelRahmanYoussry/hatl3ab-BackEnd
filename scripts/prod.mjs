@@ -49,7 +49,10 @@ async function smoke() {
   const password = await rl.question('Test password (8+ letters and digits, typed by you): ');
   rl.close();
 
-  const db = createClient(`https://${PROD_REF}.supabase.co`, publishable, { auth: { persistSession: false } });
+  const { default: ws } = await import('ws'); // Node 20 has no WebSocket
+  const db = createClient(`https://${PROD_REF}.supabase.co`, publishable, {
+    auth: { persistSession: false }, realtime: { transport: ws },
+  });
   let failures = 0;
   const check = (ok, label, extra = '') => {
     if (!ok) failures++;
