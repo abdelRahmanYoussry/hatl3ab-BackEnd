@@ -70,10 +70,13 @@ var BRAND = {
 
 // Column widths (px), in HEADERS order.
 var WIDTHS = {
-  sections: [125, 220, 200, 80, 70, 260, 60],
-  categories: [125, 200, 200, 180, 280, 240, 230, 80, 70, 260, 60, 100],
-  questions: [125, 220, 90, 70, 340, 230, 260, 230, 70, 260, 340, 260],
+  sections: [140, 280, 260, 100, 90, 300, 60],
+  categories: [140, 260, 260, 240, 340, 300, 280, 100, 90, 300, 60, 130],
+  questions: [140, 280, 120, 100, 420, 280, 320, 280, 90, 300, 420, 320],
 };
+// Data rows: height (px; grows with long text) and font size.
+var DATA_ROW_HEIGHT = 42;
+var DATA_FONT_SIZE = 12;
 
 var OK = '✓ اتنشر';
 var EDITED = '• اتعدّل، لسه ماتنشرش';
@@ -277,7 +280,10 @@ function prepareDataTab_(sheet, tab) {
 
   sheet.getRange(2, cols.active, MAX_ROWS, 1).insertCheckboxes();
   sheet.getRange(1, 1, MAX_ROWS + 1, headers.length).setWrap(true).setFontFamily(BRAND.font);
-  sheet.getRange(2, 1, MAX_ROWS, headers.length).setVerticalAlignment('top').setFontColor(BRAND.text);
+  // Roomy rows, everything centered.
+  sheet.getRange(2, 1, MAX_ROWS, headers.length).setFontColor(BRAND.text).setFontSize(DATA_FONT_SIZE)
+    .setVerticalAlignment('middle').setHorizontalAlignment('center');
+  sheet.setRowHeights(2, MAX_ROWS, DATA_ROW_HEIGHT);
   (WIDTHS[tab] || []).forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
 
   // Alternating row colors (re-created on every setup).
