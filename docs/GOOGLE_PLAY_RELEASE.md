@@ -13,9 +13,9 @@
 | أيقونة التطبيق | PNG مربعة، 512 × 512، أقل من 1 ميجا | التصميم |
 | صورة الغلاف (Feature graphic) | PNG أو JPG، 1024 × 500 | التصميم |
 | صور الشاشات | من 2 لـ 8 صور للموبايل، PNG أو JPG، الضلع الصغير 320 بكسل على الأقل | من التطبيق نفسه |
-| لينك سياسة الخصوصية | صفحة على النت، مفتوحة للكل | مسودة في القسم 9، وتتنشر |
-| لينك طلب مسح الحساب | صفحة على النت بتشرح إزاي تمسح حسابك | مسودة في القسم 9 |
-| إيميل للدعم | إيميل اللعبة | العميل |
+| لينك سياسة الخصوصية | صفحة على النت، مفتوحة للكل | **جاهز:** `https://abdelrahmanyoussry.github.io/hatl3ab-legal/privacy.html` |
+| لينك طلب مسح الحساب | صفحة على النت بتشرح إزاي تمسح حسابك | **جاهز:** `https://abdelrahmanyoussry.github.io/hatl3ab-legal/delete-account.html` |
+| إيميل للدعم | `hatl3abgame@gmail.com` | جاهز |
 | 12 Tester على الأقل | إيميلات جيميل | العميل |
 | ملف التطبيق (AAB) | متوقّع بمفتاح الرفع | المطوّر (بعد ما المفتاح يتعمل) |
 
@@ -91,7 +91,7 @@ Policy and programs → App content
 كل بند هنا لازم يتعمل قبل أول رفع.
 
 ### 4.1 Privacy policy
-- حط لينك سياسة الخصوصية.
+- حط لينك سياسة الخصوصية: `https://abdelrahmanyoussry.github.io/hatl3ab-legal/privacy.html`
 
 ### 4.2 App access
 - **النسخة الحالية** (الدخول تجريبي على الجهاز): اختار
@@ -140,7 +140,7 @@ Game
 | Is all of the user data encrypted in transit? | Yes |
 | Do you provide a way for users to request that their data is deleted? | Yes |
 | Account creation | Username/email and password |
-| Delete account URL | لينك صفحة مسح الحساب |
+| Delete account URL | `https://abdelrahmanyoussry.github.io/hatl3ab-legal/delete-account.html` |
 
 **الداتا اللي بنجمعها:**
 | النوع في جوجل | عندنا إيه | Collected | Shared | Optional؟ | الغرض |
@@ -229,7 +229,7 @@ Monetize with Play → Products → In-app products
 ---
 
 ## 9. مسودات: سياسة الخصوصية ومسح الحساب
-> **دي مسودات.** لازم العميل يراجعها، ويحط اسمه وإيميله، ويتأكد إنها مناسبة قانونيًا. وبعدين تتنشر على صفحة مفتوحة، زي Google Sites من حساب اللعبة.
+> **اتنشروا (8 ديسمبر)** على GitHub Pages من الريبو العام `abdelRahmanYoussry/hatl3ab-legal`، والمصدر في `legal-pages/` هنا. لو اتعدّلوا، عدّل في `legal-pages/` وارفع نفس الملفات على الريبو ده. المسودات تحت للمرجع بس، والنسخة المنشورة هي اللي في `legal-pages/`.
 
 ### سياسة الخصوصية (مسودة)
 ```
