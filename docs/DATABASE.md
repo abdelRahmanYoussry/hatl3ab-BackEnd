@@ -49,6 +49,7 @@ erDiagram
 | `is_phone_available(country_code, phone)` | anyone | Sign-up form check |
 | `remaining_plays()` | anyone | "N plays left" for every category |
 | `get_preview(category_id)` | anyone | The "try it" question + answer |
+| `home_categories()` | anyone (signed out too) | The home carousel cards (0022): categories with `home_sort` first by place, then the newest fill up to `home_categories_count`; each with `is_new` (added in the last `new_category_days`) |
 | `get_balance()` | user | `{ paid_games, free_games }`. `paid_games` can be **negative** after a refund of games already played (0013); the app shows it as games owed |
 | `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 questions that are neither played nor held by another unfinished game (nothing is recorded as played yet), sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
 | `get_game(game_id)` | user | Reload a game (continue on another device). Free. Refuses a room game (`room_game`) |
@@ -139,6 +140,7 @@ The client edits content in a Google Sheet; see [GOOGLE_SHEETS.md](GOOGLE_SHEETS
 |---|---|
 | `code` columns | `SEC-0001` / `CAT-0001` / `Q-00001` on sections, categories, questions (unique). The sheet upserts by code |
 | Franco (0019) | The app speaks Arabic and Franco (Egyptian Arabic in Latin letters and digits). Every Franco column is optional and the app falls back to Arabic. The sheet's «فرانكو» columns publish them; `get_preview`, `start_game` / `get_game` (categories `name_franco`, cells `question_text_franco` / `answer_text_franco`) and `get_room_game` (categories, open question, reveal) return them. No English content is left |
+| `categories.home_sort` (0022) | Place in the home carousel (1 = first), null = not chosen. Sent by the sheet («ترتيب في الرئيسية»). Settings `home_categories_count` (6) and `new_category_days` (14) |
 | `categories.mode` | `standard` (default) or `acting`: every question is a word to act out; the app shows `question_text` as a QR code to the actor only. Sent by the sheet («نوع الفئة») and in `start_game` / `get_game` categories |
 | `private.media_files` | Which Drive file / link (and version) was copied to which Storage object, so it uploads once |
 | `content_media_plan(items)` | Service role only. Storage path per media reference + whether it still needs uploading |

@@ -24,7 +24,7 @@ var TABS = {
 var HEADERS = {
   sections: ['الكود', 'الاسم عربي', 'الاسم فرانكو', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار'],
   categories: ['الكود', 'القسم', 'الاسم عربي', 'الاسم فرانكو', 'الوصف عربي', 'الوصف فرانكو',
-    'صورة الفئة (لينك)', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار', 'نوع الفئة'],
+    'صورة الفئة (لينك)', 'الترتيب', 'مفعّل', 'الحالة', 'للاختيار', 'نوع الفئة', 'ترتيب في الرئيسية'],
   questions: ['الكود', 'الفئة', 'النوع', 'النقط', 'السؤال', 'ميديا السؤال (لينك)', 'الإجابة',
     'ميديا الإجابة (لينك)', 'مفعّل', 'الحالة', 'السؤال فرانكو', 'الإجابة فرانكو'],
 };
@@ -33,7 +33,7 @@ var HEADERS = {
 var COL = {
   sections: { code: 1, nameAr: 2, nameFranco: 3, sort: 4, active: 5, status: 6, label: 7 },
   categories: { code: 1, section: 2, nameAr: 3, nameFranco: 4, descAr: 5, descFranco: 6, image: 7, sort: 8,
-    active: 9, status: 10, label: 11, mode: 12 },
+    active: 9, status: 10, label: 11, mode: 12, homeSort: 13 },
   questions: { code: 1, category: 2, kind: 3, value: 4, question: 5, questionMedia: 6, answer: 7,
     answerMedia: 8, active: 9, status: 10, questionFranco: 11, answerFranco: 12 },
 };
@@ -71,7 +71,7 @@ var BRAND = {
 // Column widths (px), in HEADERS order.
 var WIDTHS = {
   sections: [140, 280, 260, 100, 90, 300, 60],
-  categories: [140, 260, 260, 240, 340, 300, 280, 100, 90, 300, 60, 130],
+  categories: [140, 260, 260, 240, 340, 300, 280, 100, 90, 300, 60, 130, 150],
   questions: [140, 280, 120, 100, 420, 280, 320, 280, 90, 300, 420, 320],
 };
 // Data rows: height (px; grows with long text) and font size.
@@ -157,6 +157,7 @@ function setupSheet() {
     categories.getRange(2, COL.categories.label, MAX_ROWS, 1));
   setDropdownFromList_(categories, COL.categories.mode, Object.keys(MODES));
   categories.getRange(2, COL.categories.mode, MAX_ROWS, 1).setHorizontalAlignment('center');
+  categories.getRange(2, COL.categories.homeSort, MAX_ROWS, 1).setHorizontalAlignment('center');
   setDropdownFromList_(questions, COL.questions.kind, Object.keys(KINDS));
   setDropdownFromList_(questions, COL.questions.value, POINT_VALUES);
 
@@ -198,6 +199,7 @@ function prepareHelpTab_(help) {
     ['h', 'الخطوات'],
     ['row', '1. الأقسام', 'اكتب اسم القسم (زي «رياضة»). الكود بيتكتب لوحده.'],
     ['row', '2. الفئات', 'اختار القسم، واكتب اسم الفئة ووصفها، وحط لينك صورتها. و«نوع الفئة» آخر عمود: سيبه فاضي (عادي) أو اختار «تمثيل».'],
+    ['row', 'ترتيب في الرئيسية', 'اختياري. رقم (1 و2 و3...) بيحط الفئة في كروت الصفحة الرئيسية بالترتيب ده. والأماكن الفاضية بتتملى بأحدث الفئات، وأي فئة جديدة (آخر 14 يوم) عليها علامة «جديد».'],
     ['row', '3. الأسئلة', 'اختار الفئة والنوع والنقط، واكتب السؤال والإجابة. والصورة أو الصوت أو الفيديو اختياري (لينك).'],
     ['row', '4. النشر', 'من تاب «النشر» علّم على «انشر». وبعدها شوف عمود «الحالة» في كل صف.'],
     ['space', ''],
@@ -582,12 +584,14 @@ function validate_(data) {
     if (!cell_(r, 'section')) r.error = 'ناقص: القسم';
     else if (!cell_(r, 'nameAr')) r.error = 'ناقص: الاسم عربي';
     else if (cell_(r, 'mode') && !MODES[cell_(r, 'mode')]) r.error = 'نوع الفئة لازم يبقى «عادي» أو «تمثيل»';
+    else if (cell_(r, 'homeSort') && !/^[1-9][0-9]*$/.test(cell_(r, 'homeSort'))) r.error = '«ترتيب في الرئيسية» لازم يبقى رقم من 1 وطالع، أو فاضي';
     r.data = {
       code: r.code, section_code: codeFromLabel_(cell_(r, 'section')),
       name_ar: cell_(r, 'nameAr'), name_franco: cell_(r, 'nameFranco'),
       description_ar: cell_(r, 'descAr'), description_franco: cell_(r, 'descFranco'),
       sort: Number(cell_(r, 'sort')) || 0, is_active: r.v[r.cols.active - 1] === true,
       mode: MODES[cell_(r, 'mode')] || 'standard',
+      home_sort: cell_(r, 'homeSort'),
     };
     r.media = { image: cell_(r, 'image') };
   });
