@@ -131,11 +131,12 @@ select is((select count(*) from jsonb_array_elements(tests.v('game') -> 'cells')
 -- A room game (u2 owns it, so its questions do not clash with u1's game)
 -- ---------------------------------------------------------------------------
 select tests.login(2);
-insert into t values ('room', public.create_room(tests.cats(), 'Franco room', 'A', 'B',
-  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend'], 'team1'));
+insert into t values ('room', public.create_room(tests.cats(), 'Franco room'));
 select tests.login(1);
-select public.join_room(tests.v('room') ->> 'code', 'team2');
+select public.join_room(tests.v('room') ->> 'code');
 select tests.login(2);
+select public.update_room((tests.v('room') ->> 'id')::uuid, 'A', 'B',
+  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend']);
 select public.start_room((tests.v('room') ->> 'id')::uuid);
 
 -- Open a cell whose question has a Franco text.
@@ -155,9 +156,7 @@ select ok(tests.v('opened') #>> '{active,question,question_text_franco}' like 'S
   'the open room question carries its Franco text');
 select is(tests.v('opened') #>> '{categories,0,name_franco}', 'Fe2a 1', 'room categories carry the Franco name');
 
-select public.submit_answer((tests.v('room') ->> 'id')::uuid, array['x']);
-select tests.login(1);
-insert into t values ('revealed', public.submit_answer((tests.v('room') ->> 'id')::uuid, array['y']));
+insert into t values ('revealed', public.reveal_answer((tests.v('room') ->> 'id')::uuid));
 select is(tests.v('revealed') #>> '{active,reveal,answer_text_franco}', 'Egaba',
   'after the reveal the Franco answer shows');
 

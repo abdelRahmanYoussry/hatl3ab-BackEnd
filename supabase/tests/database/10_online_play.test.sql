@@ -1,5 +1,6 @@
--- Online rooms, part B: picking cells, hidden answers, reveal, judging
--- (GameEngine scoring), helpers, waiting for a dropped player, finishing.
+-- Online rooms, playing (0018, 0023): only the owner acts. Picking cells, back
+-- to the board, reveal, judging (GameEngine scoring), helpers, the timer with
+-- friend calls and pauses, finishing.
 begin;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
@@ -10,7 +11,7 @@ create table tests.t (key text primary key, val jsonb);
 grant all on tests.t to authenticated;
 set local search_path = tests, public, extensions;
 
--- u1 (owner, team1 captain), u2 (team1), u3 (team2 captain), u4 (team2).
+-- u1 (owner, team1), u2 (team1), u3, u4 (team2).
 insert into auth.users (id, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid,
        'play' || n || '@test.local',
@@ -62,27 +63,25 @@ update public.app_settings set value = '0' where key = 'free_games_per_account';
 insert into public.balance_ledger (user_id, delta, reason) values (tests.u(1), 1, 'admin');
 
 select has_table('public', 'room_questions', 'room_questions table exists');
-select has_table('public', 'room_answers', 'room_answers table exists');
 
 -- ===========================================================================
--- Set up and start the room
+-- Set up and start the room: u1, u2 (team 1), u3, u4 (team 2)
 -- ===========================================================================
 set local role authenticated;
 select tests.login(1);
-insert into t values ('room', public.create_room(tests.cats(), 'Online night', 'Lions', 'Eagles',
-  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend'], 'team1'));
-select tests.login(2);
-select public.join_room(tests.code(), 'team1');
+insert into t values ('room', public.create_room(tests.cats(), 'Online night'));
 select tests.login(3);
-select public.join_room(tests.code(), 'team2');
-select tests.login(4);
-select public.join_room(tests.code(), 'team2');
-
+select public.join_room(tests.code());
 select tests.login(2);
+select public.join_room(tests.code());
+select tests.login(4);
+select public.join_room(tests.code());
 select throws_ok($$select public.get_room_game(tests.room())$$, 'P0001', 'room_not_found',
   'there is no game before the start');
 
 select tests.login(1);
+select public.update_room(tests.room(), 'Lions', 'Eagles',
+  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend']);
 select public.start_room(tests.room());
 
 insert into t values ('state', tests.see(2));
@@ -93,16 +92,14 @@ select ok(tests.s() -> 'active' = 'null'::jsonb, 'no question is open yet');
 select is(tests.s() #>> '{game,turn}', 'team1', 'team 1 starts');
 
 -- ===========================================================================
--- Picking: only the captain of the team whose turn it is
+-- Only the owner's buttons work
 -- ===========================================================================
-select tests.login(2);
-select throws_ok($$select public.pick_cell(tests.room(), 0)$$, 'P0001', 'forbidden',
-  'a player who is not the captain cannot pick');
-select tests.login(3);
-select throws_ok($$select public.pick_cell(tests.room(), 0)$$, 'P0001', 'forbidden',
-  'the other team''s captain cannot pick');
-select throws_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(1))$$, 'P0001', 'forbidden',
-  'only the team whose turn it is uses helpers');
+do $$ begin perform tests.login(2); end $$;
+select throws_ok(format('select public.%s', call), 'P0001', 'forbidden', 'a player cannot call ' || call)
+from unnest(array[
+  'pick_cell(tests.room(), 0)', 'use_room_helper(tests.room(), ''ambush'')', 'return_to_board(tests.room())',
+  'reveal_answer(tests.room())', 'end_call_friend(tests.room())', 'judge(tests.room(), ''team1'')',
+  'adjust_room_score(tests.room(), ''team2'', 1)', 'finish_room(tests.room())']) call;
 
 -- Ambush on the board, then pick.
 select tests.login(1);
@@ -117,112 +114,101 @@ select throws_ok($$select public.use_room_helper(tests.room(), 'ambush')$$, 'P00
 select throws_ok($$select public.pick_cell(tests.room(), 99)$$, 'P0001', 'invalid_argument',
   'an unknown slot is rejected');
 
-select lives_ok($$select public.pick_cell(tests.room(), 0)$$, 'the captain picks a cell');
-insert into t values ('q1', (select tests.see(1) -> 'active'));
-select is((select val ->> 'ambush_by' from t where key = 'q1'), 'team1', 'the armed ambush applies to this question');
-select ok(tests.see(1) #> '{game,pending_ambush}' = 'null'::jsonb, 'the ambush is no longer pending');
-select ok((select val #>> '{question,question_text}' from t where key = 'q1') ~ 'QUESTION-TEXT',
-  'the open question is shown');
-select ok((select val -> 'reveal' from t where key = 'q1') = 'null'::jsonb, 'nothing is revealed yet');
-select throws_ok($$select public.pick_cell(tests.room(), 1)$$, 'P0001', 'question_open',
-  'one question at a time');
-
-reset role;
-select is((select count(*) from public.user_question_history where user_id = tests.u(1)), 1::bigint,
-  'the opened question counts as played for the owner who paid');
-set local role authenticated;
-
--- ===========================================================================
--- Hidden answers
--- ===========================================================================
+select lives_ok($$select public.pick_cell(tests.room(), 0)$$, 'the owner opens a cell');
+select is(tests.see(4) #>> '{active,ambush_by}', 'team1', 'the armed ambush applies to this question');
+select ok(tests.see(4) #> '{game,pending_ambush}' = 'null'::jsonb, 'the ambush is no longer pending');
+select ok(tests.see(4) #>> '{active,question,question_text}' ~ 'QUESTION-TEXT', 'everyone sees the open question');
+select ok(tests.see(1) -> 'active' -> 'reveal' = 'null'::jsonb and tests.see(1)::text !~ 'SECRET-ANSWER',
+  'nobody has the answer yet, not even the owner');
 select tests.login(1);
-select lives_ok($$select public.use_room_helper(tests.room(), 'twoAnswers')$$, 'twoAnswers on the open question');
-
-select tests.login(2);
-select throws_ok($$select public.submit_answer(tests.room(), array['a', 'b', 'c'])$$, 'P0001', 'invalid_answers',
-  'three answers are too many');
-select throws_ok($$select public.submit_answer(tests.room(), array['  '])$$, 'P0001', 'invalid_answers',
-  'an empty answer is rejected');
-select lives_ok($$select public.submit_answer(tests.room(), array['T1-ANSWER-A', 'T1-ANSWER-B'])$$,
-  'any player of a team sends its answer (two with twoAnswers)');
-select is(tests.see(2) #> '{active,my_answers}', '["T1-ANSWER-A", "T1-ANSWER-B"]'::jsonb,
-  'a team sees its own answer');
-select tests.login(1);
-select throws_ok($$select public.submit_answer(tests.room(), array['other'])$$, 'P0001', 'answer_already_sent',
-  'the first send is final for the team');
-
-insert into t values ('state', tests.see(4)) on conflict (key) do update set val = excluded.val;
-select ok(tests.s()::text !~ 'T1-ANSWER', 'the other team cannot see the answer before the reveal');
-select is(tests.s() #> '{active,sent}', '{"team1": true, "team2": false}'::jsonb,
-  'the other team sees that team 1 sent');
-select tests.login(4);
-select throws_ok($$select public.submit_answer(tests.room(), array['x', 'y'])$$, 'P0001', 'invalid_answers',
-  'twoAnswers only helps the team that used it');
-
-select tests.login(1);
+select throws_ok($$select public.pick_cell(tests.room(), 1)$$, 'P0001', 'question_open', 'one question at a time');
 select throws_ok($$select public.judge(tests.room(), 'team1')$$, 'P0001', 'not_revealed',
   'judging waits for the reveal');
 
--- Team 2 sends: both sent -> revealed.
-select tests.login(4);
-select lives_ok($$select public.submit_answer(tests.room(), array['T2-ANSWER'])$$, 'team 2 sends');
+-- ===========================================================================
+-- Back to the board, until the answer is revealed
+-- ===========================================================================
+select lives_ok($$select public.return_to_board(tests.room())$$, 'the owner goes back to the board');
 insert into t values ('state', tests.see(3)) on conflict (key) do update set val = excluded.val;
-select is(tests.s() #>> '{active,reveal,answer_text}', 'SECRET-ANSWER', 'revealed once both teams sent');
-select is(tests.s() #> '{active,reveal,team1_answers}', '["T1-ANSWER-A", "T1-ANSWER-B"]'::jsonb,
-  'the reveal shows team 1''s answers');
-select is(tests.s() #> '{active,reveal,team2_answers}', '["T2-ANSWER"]'::jsonb,
-  'the reveal shows team 2''s answer');
-select tests.login(3);
-select throws_ok($$select public.submit_answer(tests.room(), array['late'])$$, 'P0001', 'answers_closed',
-  'no answers after the reveal');
+select ok(tests.s() -> 'active' = 'null'::jsonb, 'the board is back for everyone');
+select is(tests.s() #>> '{cells,0,closed}', 'false', 'the cell stays open');
+select is(tests.s() #>> '{game,turn}', 'team1', 'the same team picks again');
+select is(tests.s() #> '{game,team1_used_helpers}', '["ambush"]'::jsonb, 'the used helper stays used');
+select ok(tests.s() #> '{game,pending_ambush}' = 'null'::jsonb, 'and the ambush is spent');
+reset role;
+select is((select count(*) from public.user_question_history where user_id = tests.u(1)), 0::bigint,
+  'a question left for the board is not played');
+-- The ambush again, to score with it below.
+update public.games set team1_used_helpers = '{}' where id = (select game_id from public.rooms where id = tests.room());
+set local role authenticated;
+
+select tests.login(1);
+select throws_ok($$select public.return_to_board(tests.room())$$, 'P0001', 'no_open_question', 'nothing to leave');
+select throws_ok($$select public.reveal_answer(tests.room())$$, 'P0001', 'no_open_question', 'nothing to reveal');
+select public.use_room_helper(tests.room(), 'ambush');
+select lives_ok($$select public.pick_cell(tests.room(), 0)$$, 'the same cell opens again');
+select lives_ok($$select public.use_room_helper(tests.room(), 'twoAnswers')$$, 'twoAnswers on the open question');
+select is(tests.see(3) #>> '{active,two_answers_team}', 'team1', 'everyone sees that team 1 has two answers');
 
 -- ===========================================================================
--- Judging (owner only), ambush scoring
+-- Reveal, and back to the question
 -- ===========================================================================
-select tests.login(2);
-select throws_ok($$select public.judge(tests.room(), 'team1')$$, 'P0001', 'forbidden',
-  'only the room owner judges');
+select tests.login(1);
+select throws_ok($$select public.reveal_answer(tests.room(), false)$$, 'P0001', 'not_revealed',
+  'back to the question only after the answer');
+select lives_ok($$select public.reveal_answer(tests.room())$$, 'the owner reveals the answer');
+insert into t values ('state', tests.see(4)) on conflict (key) do update set val = excluded.val;
+select is(tests.s() #>> '{active,reveal,answer_text}', 'SECRET-ANSWER', 'everyone gets the answer');
+select is(tests.s() #>> '{active,answer_shown}', 'true', 'and shows it');
+select tests.login(1);
+select is(public.reveal_answer(tests.room(), false) #>> '{active,answer_shown}', 'false', 'back to the question');
+select throws_ok($$select public.return_to_board(tests.room())$$, 'P0001', 'answers_closed',
+  'no way back to the board once the answer was seen');
+select throws_ok($$select public.use_room_helper(tests.room(), 'callFriend')$$, 'P0001', 'answers_closed',
+  'no helpers once the answer was seen');
+reset role;
+select is((select count(*) from public.user_question_history where user_id = tests.u(1)), 1::bigint,
+  'the revealed question counts as played for the owner who paid');
+select is((select count(*) from public.user_question_history where user_id <> tests.u(1)), 0::bigint,
+  'and for nobody else');
+set local role authenticated;
+
+-- ===========================================================================
+-- Judging, ambush scoring
+-- ===========================================================================
 select tests.login(1);
 select lives_ok($$select public.judge(tests.room(), 'team1')$$, 'the owner gives the points to team 1');
-insert into t values ('state', tests.see(1)) on conflict (key) do update set val = excluded.val;
+insert into t values ('state', tests.see(3)) on conflict (key) do update set val = excluded.val;
 select is((tests.s() #>> '{game,team1_score}')::int, 200, 'team 1 gets the points');
 select is((tests.s() #>> '{game,team2_score}')::int, -200, 'ambush: team 2 loses the same points');
 select is(tests.s() #>> '{game,turn}', 'team2', 'the turn passes to team 2');
 select is(tests.s() #>> '{cells,0,answered_by}', 'team1', 'the cell is closed with its verdict');
 select ok(tests.s() -> 'active' = 'null'::jsonb, 'the board is back');
+select tests.login(1);
 select throws_ok($$select public.judge(tests.room(), 'team1')$$, 'P0001', 'no_open_question',
   'a closed question cannot be judged again');
 
 -- ===========================================================================
--- bounceBack and benchPlayer (team 2's turn)
+-- benchPlayer and bounceBack (team 2's turn, still the owner's buttons)
 -- ===========================================================================
-select tests.login(3);
 select throws_ok($$select public.pick_cell(tests.room(), 0)$$, 'P0001', 'cell_closed', 'a closed cell cannot be picked');
-select lives_ok($$select public.pick_cell(tests.room(), 1)$$, 'team 2''s captain picks');
-select lives_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(2))$$, 'team 2 benches a team 1 player');
-select throws_ok($$select public.use_room_helper(tests.room(), 'twoAnswers', null)$$, 'P0001', 'invalid_helper_usage',
+select lives_ok($$select public.pick_cell(tests.room(), 1)$$, 'the owner opens a cell for team 2');
+select throws_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(4))$$, 'P0001', 'invalid_argument',
+  'only a player of the other team sits out');
+select lives_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(2))$$, 'a team 1 player sits out');
+select throws_ok($$select public.use_room_helper(tests.room(), 'twoAnswers')$$, 'P0001', 'invalid_helper_usage',
   'helpers stay the team''s own picks');
 
 insert into t values ('state', tests.see(2)) on conflict (key) do update set val = excluded.val;
 select ok(tests.s() #> '{active,question}' = 'null'::jsonb and (tests.s() #>> '{active,is_benched}')::boolean,
   'the benched player does not see the question');
 select ok(tests.s()::text !~ 'QUESTION-TEXT', 'the question text is nowhere in the benched player''s state');
-select tests.login(2);
-select throws_ok($$select public.submit_answer(tests.room(), array['x'])$$, 'P0001', 'answers_closed',
-  'the benched player cannot answer');
-select ok(tests.see(1) #>> '{active,question,question_text}' ~ 'QUESTION-TEXT',
-  'the benched player''s teammates still see the question');
-
-select tests.login(3);
-select lives_ok($$select public.use_room_helper(tests.room(), 'bounceBack')$$, 'team 2 bounces the question back');
-select is(tests.see(3) #>> '{active,answering_team}', 'team1', 'team 1 answers now');
-select tests.login(4);
-select throws_ok($$select public.submit_answer(tests.room(), array['x'])$$, 'P0001', 'answers_closed',
-  'after bounceBack the asking team cannot answer');
+select ok(tests.see(3) #>> '{active,question,question_text}' ~ 'QUESTION-TEXT', 'the others still see it');
 
 select tests.login(1);
-select lives_ok($$select public.submit_answer(tests.room(), array['T1-BOUNCED'])$$, 'team 1 answers the bounced question');
-select ok(tests.see(1) #> '{active,revealed_at}' <> 'null'::jsonb, 'revealed once the bounced-to team sent');
+select is(public.use_room_helper(tests.room(), 'bounceBack') #>> '{active,answering_team}', 'team1',
+  'bounceBack: team 1 answers now');
+select public.reveal_answer(tests.room());
 select throws_ok($$select public.judge(tests.room(), 'team2')$$, 'P0001', 'invalid_verdict',
   'after bounceBack only the bounced-to team can win');
 select lives_ok($$select public.judge(tests.room(), 'nobody')$$, 'the owner rules nobody');
@@ -230,89 +216,104 @@ insert into t values ('state', tests.see(1)) on conflict (key) do update set val
 select is((tests.s() #>> '{game,team1_score}')::int, 0, 'bounceBack: a wrong answer costs the bounced-to team');
 select is((tests.s() #>> '{game,team2_score}')::int, -200, 'team 2 is unchanged');
 
--- bounceBack only before the asking team sent.
-select tests.login(1);
-select lives_ok($$select public.pick_cell(tests.room(), 2)$$, 'team 1 picks');
-select lives_ok($$select public.submit_answer(tests.room(), array['T1'])$$, 'team 1 sends');
-reset role;
-update public.games set team1_helpers = array['ambush','twoAnswers','bounceBack'] where id = (select game_id from public.rooms where id = tests.room());
-set local role authenticated;
-select tests.login(1);
-select throws_ok($$select public.use_room_helper(tests.room(), 'bounceBack')$$, 'P0001', 'answer_already_sent',
-  'bounceBack is refused once the asking team sent');
-
 -- ===========================================================================
--- The countdown
+-- The timer: counts up, stops for a friend call and while the owner is away.
+-- now() is fixed inside a transaction, so the rows move back instead.
 -- ===========================================================================
-select is(tests.see(1) #> '{active,revealed_at}', 'null'::jsonb, 'still hidden while team 2 thinks');
-select lives_ok($$select public.reveal_if_due(tests.room())$$, 'reveal_if_due before the end does nothing');
-select is(tests.see(1) #> '{active,revealed_at}', 'null'::jsonb, 'nothing revealed early');
+select tests.login(1);
+select is(public.pick_cell(tests.room(), 2) #>> '{active,elapsed_seconds}', '0', 'the timer starts at 0');
 reset role;
-update public.room_questions set reveal_due_at = now() - interval '1 second'
+update public.room_questions set opened_at = now() - interval '50 seconds'
 where room_id = tests.room() and judged_at is null;
 set local role authenticated;
-select tests.login(4);
-select throws_ok($$select public.submit_answer(tests.room(), array['too late'])$$, 'P0001', 'answers_closed',
-  'no answers after the countdown');
-select lives_ok($$select public.reveal_if_due(tests.room())$$, 'any member asks for the reveal');
-select ok(tests.see(4) #> '{active,revealed_at}' <> 'null'::jsonb, 'revealed when the countdown ran out');
-select tests.login(1);
-select lives_ok($$select public.judge(tests.room(), 'nobody')$$, 'nobody gets the points');
+select is(tests.see(3) #>> '{active,elapsed_seconds}', '50', 'it counts up, the same for everyone');
 
--- ===========================================================================
--- callFriend pauses the countdown
--- ===========================================================================
-select tests.login(3);
-select lives_ok($$select public.pick_cell(tests.room(), 3)$$, 'team 2 picks');
-select lives_ok($$select public.use_room_helper(tests.room(), 'callFriend')$$, 'team 2 calls a friend');
-select is(
-  (select extract(epoch from reveal_due_at - opened_at)::int from public.room_questions
-   where room_id = tests.room() and judged_at is null),
-  null, 'room_questions are not readable by players');
+select tests.login(1);
+select is(public.use_room_helper(tests.room(), 'callFriend') #>> '{active,call_friend_seconds}', '60',
+  'a friend call runs for 60 seconds');
 reset role;
-select is(
-  (select extract(epoch from reveal_due_at - opened_at)::int from public.room_questions
-   where room_id = tests.room() and judged_at is null),
-  150, 'the countdown gets the call''s 60 seconds');
-update public.room_questions set reveal_due_at = now() - interval '1 second'
+update public.room_questions
+set opened_at = opened_at - interval '20 seconds', call_friend_from = call_friend_from - interval '20 seconds',
+    call_friend_until = call_friend_until - interval '20 seconds'
 where room_id = tests.room() and judged_at is null;
 set local role authenticated;
+select is(tests.see(4) #>> '{active,call_friend_seconds}', '40', '20 seconds into the call');
+select is(tests.see(4) #>> '{active,elapsed_seconds}', '50', 'the question timer waits for the call');
+
+-- The owner drops now, in the middle of the call, for 5 minutes.
+reset role;
+update public.room_questions
+set opened_at = opened_at - interval '300 seconds', call_friend_from = call_friend_from - interval '300 seconds',
+    call_friend_until = call_friend_until - interval '300 seconds'
+where room_id = tests.room() and judged_at is null;
+update public.room_members set last_seen_at = now() - interval '300 seconds'
+where room_id = tests.room() and user_id = tests.u(1);
+set local role authenticated;
+insert into t values ('state', tests.see(3)) on conflict (key) do update set val = excluded.val;
+select is(tests.s() #>> '{room,paused}', 'true', 'the owner dropped: paused');
+select is(tests.s() #>> '{active,elapsed_seconds}', '50', 'the question timer stands still');
+select is(tests.s() #>> '{active,call_friend_seconds}', '40', 'and so does the call');
+
 select tests.login(1);
-select public.reveal_if_due(tests.room());
-select lives_ok($$select public.judge(tests.room(), 'nobody')$$, 'question closed');
+select public.room_heartbeat(tests.room());
+insert into t values ('state', tests.see(3)) on conflict (key) do update set val = excluded.val;
+select is(tests.s() #>> '{room,paused}', 'false', 'the owner is back, on the same question');
+select is(tests.s() #>> '{active,elapsed_seconds}', '50', 'the timer goes on from where it stood');
+select is(tests.s() #>> '{active,call_friend_seconds}', '40', 'the call too');
+
+select tests.login(1);
+select ok(public.end_call_friend(tests.room()) #> '{active,call_friend_seconds}' = 'null'::jsonb,
+  'the owner ends the call early');
+reset role;
+update public.room_questions
+set opened_at = opened_at - interval '7 seconds', call_friend_from = call_friend_from - interval '7 seconds',
+    call_friend_until = call_friend_until - interval '7 seconds'
+where room_id = tests.room() and judged_at is null;
+set local role authenticated;
+select is(tests.see(2) #>> '{active,elapsed_seconds}', '57', 'and the question timer runs again');
+
+-- Away again, with no call running.
+reset role;
+update public.room_questions
+set opened_at = opened_at - interval '100 seconds', call_friend_from = call_friend_from - interval '100 seconds',
+    call_friend_until = call_friend_until - interval '100 seconds'
+where room_id = tests.room() and judged_at is null;
+update public.room_members set last_seen_at = now() - interval '100 seconds'
+where room_id = tests.room() and user_id = tests.u(1);
+set local role authenticated;
+select tests.login(1);
+select public.join_room(tests.code());
+select is(tests.see(2) #>> '{active,elapsed_seconds}', '57', 'a second pause is left out as well');
 
 -- ===========================================================================
--- Waiting for a dropped player
+-- Another player drops: the owner plays on
 -- ===========================================================================
 reset role;
 update public.room_members set last_seen_at = now() - interval '60 seconds'
 where room_id = tests.room() and user_id = tests.u(4);
 set local role authenticated;
 select tests.login(1);
-select is(tests.see(1) -> 'waiting_for', jsonb_build_array(tests.u(4)), 'the dropped player shows as awaited');
-select throws_ok($$select public.pick_cell(tests.room(), 4)$$, 'P0001', 'room_waiting',
-  'no new cell while a dropped player may still come back');
-reset role;
-update public.room_members set last_seen_at = now() - interval '200 seconds'
-where room_id = tests.room() and user_id = tests.u(4);
-set local role authenticated;
-select tests.login(1);
-select lives_ok($$select public.pick_cell(tests.room(), 4)$$, 'after the wait the game goes on');
+select public.reveal_answer(tests.room());
+select lives_ok($$select public.judge(tests.room(), 'nobody')$$, 'nobody gets the points');
+select lives_ok($$select public.pick_cell(tests.room(), 3)$$, 'the game goes on without the dropped player');
+select public.reveal_answer(tests.room());
+select public.judge(tests.room(), 'nobody');
 
 -- ===========================================================================
 -- Score buttons and finishing
 -- ===========================================================================
-select tests.login(3);
-select throws_ok($$select public.adjust_room_score(tests.room(), 'team2', 1)$$, 'P0001', 'forbidden',
-  'only the owner adjusts scores');
-select tests.login(1);
-select lives_ok($$select public.adjust_room_score(tests.room(), 'team2', 1)$$, 'the owner adds 100 to team 2');
-select is((tests.see(1) #>> '{game,team2_score}')::int, -100, 'scores move by score_step');
+select is(public.adjust_room_score(tests.room(), 'team2', 1) #>> '{game,team2_score}', '-100',
+  'the owner moves a score by score_step');
 
-select tests.login(2);
-select throws_ok($$select public.finish_room(tests.room())$$, 'P0001', 'forbidden', 'only the owner ends the game');
+-- The last cell ends the game by itself.
+reset role;
+update public.game_questions set answered_by = 'nobody'
+where game_id = (select game_id from public.rooms where id = tests.room()) and slot < 35 and answered_by is null;
+set local role authenticated;
 select tests.login(1);
-select lives_ok($$select public.finish_room(tests.room())$$, 'the owner ends the game');
+select public.pick_cell(tests.room(), 35);
+select public.reveal_answer(tests.room());
+select public.judge(tests.room(), 'nobody');
 insert into t values ('state', tests.see(3)) on conflict (key) do update set val = excluded.val;
 select is(tests.s() #>> '{room,status}', 'finished', 'the room is finished');
 select is(tests.s() #>> '{game,status}', 'finished', 'the game is finished');
