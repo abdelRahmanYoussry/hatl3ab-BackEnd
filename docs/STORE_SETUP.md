@@ -146,5 +146,9 @@ npx supabase secrets set --remote --env-file <path-outside-the-repo>\store.env
   npx supabase functions deploy verify-purchase store-notifications --remote
   ```
   و`store-notifications` شغال من غير JWT (`config.toml`).
+- **الشراء التجريبي (الـ Dev بس):** لحد ما منتجات جوجل بلاي تتعمل، الـ Dev عليه Secret `DEMO_PURCHASES=true`، و`verify-purchase` بيقبل `{ "platform": "demo", "product_id": ... }`: الجيمات بتتضاف بجد والشراء بينزل في السجل (رقم العملية `demo:<uuid>`) من غير متجر ولا فلوس. والموبايل بيستخدمه لما يتبني بـ `DEMO_PURCHASES` في `env/dev.json`. **الـ Secret ده عمره ما يتحط على الـ Prod.** ولو اتشال من الـ Dev، الطلب بيرجع `403 demo_disabled`. ولتظبيطه من غير ما الـ CLI يرفع `supabase/.env` معاه، شغّل الأمر من فولدر فاضي برّه الريبو:
+  ```powershell
+  npx supabase secrets set DEMO_PURCHASES=true --remote=dtyqroezsxgozmipbbmv
+  ```
 - **الموبايل:** `PurchaseRepo` بيبعت رقم المستخدم مع كل شراء (`applicationUserName`). والسيرفر بيرفض أي شراء من غيره.
 - **الـ Tests:** `npm run fn:test` على الـ Local، بسيرفرات وهمية لـ Google وApple.

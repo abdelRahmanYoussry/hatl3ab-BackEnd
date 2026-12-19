@@ -7,12 +7,18 @@
 // POST body:
 //   Android: { "platform": "android", "product_id": "hatl3ab_games_3", "purchase_token": "..." }
 //   iOS:     { "platform": "ios", "transaction_id": "2000000123456789" }
+//   Demo:    { "platform": "demo", "product_id": "hatl3ab_games_3" }
+//            Only where the secret DEMO_PURCHASES is "true" (the Dev project,
+//            until the Play products exist): no store, no payment, but the
+//            games are really added and the purchase lands in the history,
+//            like a real one. Anywhere else: 403 demo_disabled.
 // 200: { credited, games_added?, balance }
 //      credited = false when this purchase was already counted (safe to retry).
 // 4xx/5xx: { error: <code> }
 //   invalid_request, not_authenticated, purchase_not_found, purchase_pending,
 //   purchase_canceled, purchase_refunded, purchase_wrong_user, wrong_app,
-//   unknown_product, store_not_configured, store_auth_failed, store_unavailable
+//   unknown_product, store_not_configured, store_auth_failed, store_unavailable,
+//   demo_disabled
 //
 // The app must tie each purchase to the player, or it is rejected:
 //   Android: setObfuscatedAccountId(<supabase user id>)
@@ -98,6 +104,14 @@ Deno.serve(async (req) => {
         }
       }
       return json(200, result);
+    }
+
+    if (body.platform === "demo") {
+      if (Deno.env.get("DEMO_PURCHASES") !== "true") return json(403, { error: "demo_disabled" });
+      const productId = body.product_id?.trim() ?? "";
+      if (!productId) return json(400, { error: "invalid_request" });
+      // Each demo purchase is a new transaction (it credits once).
+      return json(200, await credit("android", productId, `demo:${crypto.randomUUID()}`, { demo: true }));
     }
 
     if (body.platform === "ios") {
