@@ -12,7 +12,7 @@ select ok(has_table_privilege(r, 'public.' || t, 'SELECT')
           and has_table_privilege(r, 'public.' || t, 'UPDATE')
           and has_table_privilege(r, 'public.' || t, 'DELETE'),
           format('%s may select, insert, update and delete %s', r, t))
-from unnest(array['app_settings', 'categories', 'packages', 'questions', 'room_answers',
+from unnest(array['app_settings', 'categories', 'packages', 'questions', 'room_kicked',
                   'room_members', 'room_questions', 'rooms', 'sections']) t
 cross join unnest(array['anon', 'authenticated', 'service_role']) r;
 
@@ -47,8 +47,7 @@ select is((select count(*) from pg_proc p join pg_namespace n on n.oid = p.prona
 -- RPC grants did not widen: anon still cannot start a game or create a room.
 select ok(not has_function_privilege('anon',
   'public.start_game(uuid[], text, text, text, text[], text[], jsonb, uuid)', 'EXECUTE'), 'anon cannot start a game');
-select ok(not has_function_privilege('anon',
-  'public.create_room(uuid[], text, text, text, text[], text[], public.team_side)', 'EXECUTE'), 'anon cannot create a room');
+select ok(not has_function_privilege('anon', 'public.create_room(uuid[], text)', 'EXECUTE'), 'anon cannot create a room');
 
 -- New objects get the same defaults on every project.
 create table public.grants_probe (id int primary key);

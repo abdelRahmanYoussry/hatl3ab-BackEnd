@@ -11,7 +11,7 @@ create table tests.t (key text primary key, val jsonb);
 grant all on tests.t to authenticated;
 set local search_path = tests, public, extensions;
 
--- u1 (owner, team1 captain), u2 (team1), u3 (team2 captain), u4 (team2),
+-- u1 (owner, team1), u2 (team1), u3, u4 (team2),
 -- u5 (outsider), u6 (plays an ordinary game on the same questions).
 insert into auth.users (id, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000002' || lpad(n::text, 2, '0'))::uuid,
@@ -92,15 +92,16 @@ insert into public.balance_ledger (user_id, delta, reason) values (tests.u(1), 1
 -- ===========================================================================
 set local role authenticated;
 select tests.login(1);
-insert into t values ('room', public.create_room(tests.cats(), 'Media night', 'Lions', 'Eagles',
-  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend'], 'team1'));
-select tests.login(2);
-select public.join_room(tests.code(), 'team1');
+insert into t values ('room', public.create_room(tests.cats(), 'Media night'));
 select tests.login(3);
-select public.join_room(tests.code(), 'team2');
+select public.join_room(tests.code());
+select tests.login(2);
+select public.join_room(tests.code());
 select tests.login(4);
-select public.join_room(tests.code(), 'team2');
+select public.join_room(tests.code());
 select tests.login(1);
+select public.update_room(tests.room(), 'Lions', 'Eagles',
+  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend']);
 select public.start_room(tests.room());
 
 reset role;
@@ -131,11 +132,8 @@ select is(tests.readers(tests.path(0, 'q')), 'u1 u2 u3 u4', 'every room member r
 select is(tests.readers(tests.path(0, 'a')), '', 'nobody reads the answer media before the reveal');
 select is(tests.readers(tests.path(1, 'q')), '', 'other cells stay closed');
 
--- Both teams send, so the answer is revealed.
-select tests.login(2);
-select public.submit_answer(tests.room(), array['x']);
-select tests.login(4);
-select public.submit_answer(tests.room(), array['y']);
+select tests.login(1);
+select public.reveal_answer(tests.room());
 
 select is(tests.readers(tests.path(0, 'a')), 'u1 u2 u3 u4', 'every room member reads the answer media after the reveal');
 select is(tests.readers(tests.path(0, 'q')), 'u1 u2 u3 u4', 'the question media stays readable');
@@ -147,7 +145,7 @@ select is(tests.readers(tests.path(0, 'a')), 'u1 u2 u3 u4', 'judged questions st
 -- ===========================================================================
 -- Team 2 opens slot 1 and benches u2
 -- ===========================================================================
-select tests.login(3);
+select tests.login(1);
 select public.pick_cell(tests.room(), 1);
 select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(2));
 
@@ -155,12 +153,21 @@ select is(tests.readers(tests.path(1, 'q')), 'u1 u3 u4', 'the benched player can
 select is(tests.readers(tests.path(0, 'q')), 'u1 u2 u3 u4', 'benching only covers the open question');
 
 select tests.login(1);
-select public.submit_answer(tests.room(), array['x']);
-select tests.login(3);
-select public.submit_answer(tests.room(), array['y']);
+select public.reveal_answer(tests.room());
 
 select is(tests.readers(tests.path(1, 'a')), 'u1 u2 u3 u4', 'after the reveal the benched player reads the answer media too');
 select is(tests.readers(tests.path(1, 'q')), 'u1 u3 u4', 'the benched player still cannot read that question''s media');
+
+-- ===========================================================================
+-- Back to the board closes the question again
+-- ===========================================================================
+select tests.login(1);
+select public.judge(tests.room(), 'nobody');
+select public.pick_cell(tests.room(), 2);
+select is(tests.readers(tests.path(2, 'q')), 'u1 u2 u3 u4', 'slot 2 is open');
+select tests.login(1);
+select public.return_to_board(tests.room());
+select is(tests.readers(tests.path(2, 'q')), '', 'back on the board nobody reads its media');
 
 -- ===========================================================================
 -- Leaving and finishing

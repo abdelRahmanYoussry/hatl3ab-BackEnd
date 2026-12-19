@@ -99,13 +99,13 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Online is synced play: every player sees the same screens, only the room owner's buttons work
   (pick, reveal, points, score). The owner is the judge and plays on a team. Answers are spoken in an
   outside call: no typed answers, no captain, no 90 s reveal. When the owner leaves, the game pauses
-  and nobody takes over. Migrations 0016 / 0018 still follow the old plan: see `docs/ONLINE_DESIGN.md`.
+  and nobody takes over. Migration 0023 is the server side (replaces the play rules of 0016 / 0018): see `docs/ONLINE_DESIGN.md`.
 - Online ships with the first version: offline is frozen on 2026-12-25, online the week after.
 - Launch content: enough questions for 5 plays per category (was 10).
 
 ## Open questions (do not close them yourself)
-- Online (client): who designs the screens, acting categories, benchPlayer, removing a player, play
-  again, joining after the start, number of players, a normal player who drops.
+- Online (client): who designs the screens, and what "continue it offline" means (not built). The
+  other points are built on our proposals; the client may still change them (`docs/ONLINE_DESIGN.md`, 2).
 - Games per month (cost); spend cap; the actor web page and its domain; notifications.
 
 ## Commands

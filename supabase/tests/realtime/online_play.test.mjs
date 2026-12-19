@@ -1,11 +1,11 @@
-// End-to-end Realtime test of online play (Migrations 0016 + 0018) on the LOCAL stack.
+// End-to-end Realtime test of online play (Migrations 0016, 0018, 0023) on the LOCAL stack.
 //
 // Four players and one outsider, each with their own client and their own
-// subscription to the private `room:<code>` channel, join a room, play two
-// questions (hidden answers, reveal, judge, benchPlayer, bounceBack), drop and
-// rejoin the channel, and finish. Every step checks that each player hears the
-// server's `room_changed` event and that get_room_game shows each player only
-// what they may see. Prints PASS/FAIL per check.
+// subscription to the private `room:<code>` channel, join a room and play: the
+// owner sets up, opens cells, reveals, judges, leaves and comes back, and plays
+// again. Every step checks that each player hears the server's `room_changed`
+// event and that get_room_game shows each player only what they may see.
+// Prints PASS/FAIL per check.
 //
 //   npm run rt:test        (needs `npm run db:start` first)
 import { createClient } from '@supabase/supabase-js';
@@ -91,83 +91,87 @@ async function expectEvent(listeners, event, action, label) {
 const [p1, p2, p3, p4, p5] = await Promise.all([1, 2, 3, 4, 5].map(makePlayer));
 const players = [p1, p2, p3, p4];
 
-const { data: cats, error: catErr } = await admin.from('categories').select('id').order('sort').limit(6);
+const { data: cats, error: catErr } = await admin.from('categories').select('id')
+  .eq('mode', 'standard').eq('is_active', true).order('sort').limit(6);
 if (catErr) throw new Error('categories: ' + catErr.message);
 
-const room = await rpc(p1, 'create_room', {
-  p_category_ids: cats.map((c) => c.id), p_name: 'Realtime night',
-  p_team1_name: 'Lions', p_team2_name: 'Eagles',
-  p_team1_helpers: ['callFriend', 'ambush', 'twoAnswers'],
-  p_team2_helpers: ['benchPlayer', 'bounceBack', 'callFriend'], p_team: 'team1',
-});
+const room = await rpc(p1, 'create_room', { p_category_ids: cats.map((c) => c.id), p_name: 'Realtime night' });
 const R = { p_room_id: room.id };
 console.log(`room ${room.code}`);
 check((await subscribe(p1, room.code)) === 'SUBSCRIBED', 'owner subscribes to the room channel');
 
-for (const [p, team] of [[p2, 'team1'], [p3, 'team2'], [p4, 'team2']]) {
-  await expectEvent([p1], 'joined', () => rpc(p, 'join_room', { p_code: room.code, p_team: team }), `p${p.n} joins`);
+for (const p of [p3, p2, p4]) {
+  await expectEvent([p1], 'joined', () => rpc(p, 'join_room', { p_code: room.code }), `p${p.n} joins`);
   check((await subscribe(p, room.code)) === 'SUBSCRIBED', `p${p.n} subscribes after joining`);
 }
 const outsider = await subscribe(p5, room.code);
 check(outsider !== 'SUBSCRIBED', 'an outsider cannot subscribe to the room', outsider);
 
-const startEventBefore = p2.events.length;
-await rpc(p1, 'start_room', R);
-await sleep(1500);
-const startEvent = p2.events.slice(startEventBefore).map((e) => e.event).join(',');
-check(players.every((p) => p.events.length > 0) && startEvent.length > 0, 'everyone hears the start', startEvent);
+// ---- lobby -------------------------------------------------------------------
+await expectEvent(players, 'setup', () => rpc(p1, 'update_room', {
+  ...R, p_team1_name: 'Lions', p_team2_name: 'Eagles',
+  p_team1_helpers: ['callFriend', 'ambush', 'twoAnswers'],
+  p_team2_helpers: ['benchPlayer', 'bounceBack', 'callFriend'],
+}), 'the owner names the teams');
+check((await rpc(p3, 'get_room', R)).team1_name === 'Lions', 'players see the team names');
+await expectEvent(players, 'started', () => rpc(p1, 'start_room', R), 'start');
 
-// ---- question 1: team 1, both teams answer, revealed, team 1 wins ----------
-await expectEvent(players, 'question', () => rpc(p1, 'pick_cell', { ...R, p_slot: 0 }), 'Q1 picked');
+// ---- question 1: opened, left for the board, opened again, judged -------------
+check((await rpcError(p2, 'pick_cell', { ...R, p_slot: 0 }))?.includes('forbidden'), 'a player cannot open a cell');
+await expectEvent(players, 'question', () => rpc(p1, 'pick_cell', { ...R, p_slot: 0 }), 'Q1 opened');
 let s3 = await rpc(p3, 'get_room_game', R);
-check(!!s3.active?.question?.question_text, 'the other team sees the question text');
+check(!!s3.active?.question?.question_text, 'everyone sees the question text');
 check(s3.active?.reveal == null, 'no answer before the reveal');
+await expectEvent(players, 'board', () => rpc(p1, 'return_to_board', R), 'back to the board');
+check((await rpc(p3, 'get_room_game', R)).active == null, 'the board is back for the players');
+await rpc(p1, 'pick_cell', { ...R, p_slot: 0 });
 
-await expectEvent(players, 'answered', () => rpc(p2, 'submit_answer', { ...R, p_answers: ['Cairo'] }), 'Q1 team 1 sends');
+await expectEvent(players, 'revealed', () => rpc(p1, 'reveal_answer', R), 'Q1 revealed');
 s3 = await rpc(p3, 'get_room_game', R);
-check(s3.active?.sent?.team1 === true, 'team 2 sees "team 1 sent"');
-check(!JSON.stringify(s3).includes('Cairo'), 'team 2 cannot see team 1\'s answer');
-const s1 = await rpc(p1, 'get_room_game', R);
-check(JSON.stringify(s1.active?.my_answers ?? null).includes('Cairo'), 'team 1 sees its own answer');
-check((await rpcError(p1, 'submit_answer', { ...R, p_answers: ['Giza'] }))?.includes('answer_already_sent'),
-  'a second send from the same team is refused');
-
-await expectEvent(players, 'revealed', () => rpc(p4, 'submit_answer', { ...R, p_answers: ['Alex'] }), 'Q1 team 2 sends -> reveal');
-const s2 = await rpc(p2, 'get_room_game', R);
-check(!!s2.active?.reveal?.answer_text, 'the correct answer shows after the reveal');
-check(JSON.stringify(s2.active?.reveal).includes('Cairo') && JSON.stringify(s2.active?.reveal).includes('Alex'),
-  'both teams\' answers show after the reveal');
+check(!!s3.active?.reveal?.answer_text, 'the answer shows after the reveal');
 check((await rpcError(p2, 'judge', { ...R, p_answered_by: 'team1' }))?.includes('forbidden'), 'only the owner judges');
-const v1 = s2.active.values?.team1 ?? null;
 await expectEvent(players, 'judged', () => rpc(p1, 'judge', { ...R, p_answered_by: 'team1' }), 'Q1 judged');
 let g = (await rpc(p4, 'get_room_game', R)).game;
-check(g.turn === 'team2' && g.team1_score > 0, 'team 1 scores and the turn moves', JSON.stringify({ turn: g.turn, t1: g.team1_score, t2: g.team2_score, v1 }));
+check(g.turn === 'team2' && g.team1_score > 0, 'team 1 scores and the turn moves', JSON.stringify({ turn: g.turn, t1: g.team1_score }));
 
-// ---- question 2: team 2 benches p2, bounces to team 1, nobody -------------
-await expectEvent(players, 'question', () => rpc(p3, 'pick_cell', { ...R, p_slot: 1 }), 'Q2 picked by team 2');
-await expectEvent(players, 'helper', () => rpc(p3, 'use_room_helper', { ...R, p_helper: 'benchPlayer', p_target_user: p2.id }), 'Q2 bench p2');
+// ---- question 2: p2 sits out, the owner leaves and comes back -----------------
+await rpc(p1, 'pick_cell', { ...R, p_slot: 1 });
+await expectEvent(players, 'helper', () => rpc(p1, 'use_room_helper', { ...R, p_helper: 'benchPlayer', p_target_user: p2.id }), 'Q2 bench p2');
 const b2 = await rpc(p2, 'get_room_game', R);
 check(b2.active?.is_benched === true && b2.active?.question == null, 'the benched player does not get the question');
-check(!!(await rpc(p1, 'get_room_game', R)).active?.question, 'the benched player\'s teammate still gets it');
-check((await rpcError(p2, 'submit_answer', { ...R, p_answers: ['x'] }))?.includes('answers_closed'), 'the benched player cannot answer');
 
-await expectEvent(players, 'helper', () => rpc(p3, 'use_room_helper', { ...R, p_helper: 'bounceBack' }), 'Q2 bounce back');
-check((await rpcError(p4, 'submit_answer', { ...R, p_answers: ['x'] }))?.includes('answers_closed'), 'after bouncing, team 2 cannot answer');
-await expectEvent(players, 'revealed', () => rpc(p1, 'submit_answer', { ...R, p_answers: ['wrong'] }), 'Q2 team 1 sends -> reveal');
-const before2 = (await rpc(p1, 'get_room_game', R)).game.team1_score;
-await expectEvent(players, 'judged', () => rpc(p1, 'judge', { ...R, p_answered_by: 'nobody' }), 'Q2 judged nobody');
-g = (await rpc(p1, 'get_room_game', R)).game;
-check(g.team1_score < before2, 'bounced and wrong: team 1 loses the points', `${before2} -> ${g.team1_score}`);
+await expectEvent(players, 'paused', () => rpc(p1, 'leave_room', R), 'the owner leaves');
+s3 = await rpc(p3, 'get_room_game', R);
+check(s3.room.paused === true && s3.room.owner_id === p1.id, 'the game waits for its owner');
+const stopped = s3.active.elapsed_seconds;
+await sleep(2500);
+check((await rpc(p3, 'get_room_game', R)).active.elapsed_seconds === stopped, 'the timer stands still');
+check((await rpc(p1, 'get_my_rooms', {}))[0]?.id === room.id, 'the owner finds the game again');
+await expectEvent(players, 'resumed', () => rpc(p1, 'join_room', { p_code: room.code }), 'the owner is back');
+s3 = await rpc(p3, 'get_room_game', R);
+check(s3.active?.slot === 1 && s3.active.elapsed_seconds <= stopped + 1, 'on the same question, the timer goes on',
+  `${stopped} -> ${s3.active?.elapsed_seconds}`);
+await rpc(p1, 'reveal_answer', R);
+await rpc(p1, 'judge', { ...R, p_answered_by: 'nobody' });
 
 // ---- reconnect: p4 drops the channel and comes back ------------------------
 await p4.client.removeChannel(p4.channel);
 check((await subscribe(p4, room.code)) === 'SUBSCRIBED', 'p4 re-subscribes after dropping');
 await expectEvent(players, 'score', () => rpc(p1, 'adjust_room_score', { ...R, p_team: 'team2', p_steps: 1 }), 'score adjust after reconnect');
 
-// ---- finish ------------------------------------------------------------------
+// ---- finish, then play again --------------------------------------------------
 await expectEvent(players, 'finished', () => rpc(p1, 'finish_room', R), 'finish');
 g = (await rpc(p3, 'get_room_game', R)).game;
 check(g.status === 'finished' && !!g.winner, 'everyone sees the finished game and the winner', `${g.status} ${g.winner}`);
+const { error: giftErr } = await admin.from('balance_ledger').insert({ user_id: p1.id, delta: 1, reason: 'admin' });
+if (giftErr) throw new Error('balance: ' + giftErr.message);
+await expectEvent(players, 'replay', () => rpc(p1, 'replay_room', R), 'play again');
+await expectEvent(players, 'started', () => rpc(p1, 'start_room', R), 'the new game starts');
+check((await rpc(p3, 'get_room_game', R)).cells.every((c) => !c.closed), 'with a fresh board');
+
+// ---- a removed player ---------------------------------------------------------
+await rpc(p1, 'kick_member', { ...R, p_user_id: p4.id });
+check((await rpcError(p4, 'join_room', { p_code: room.code }))?.includes('room_kicked'), 'a removed player cannot come back');
 check(p5.events.length === 0, 'the outsider heard nothing', String(p5.events.length));
 
 for (const p of [p1, p2, p3, p4, p5]) await p.client.removeAllChannels();

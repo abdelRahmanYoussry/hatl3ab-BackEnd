@@ -36,15 +36,15 @@ erDiagram
 | `packages` | Store packages (1/2/3 games), product ids, reference price | Everyone reads active, admins write |
 | `purchases` | Verified store purchases. `store_transaction_id` is unique | Own, read only. Written by the edge function |
 | `balance_ledger` | +games (purchase/admin) and −1 per paid game start | Own, read only. Written by RPCs |
-| `room_questions` | Online (0018): one row per opened cell: asking / answering team, ambush, bounceBack, twoAnswers, benched player, countdown, reveal, verdict | Nobody directly: room RPCs only |
-| `room_answers` | Online (0018): each team's typed answer per cell, hidden until reveal | Nobody directly: room RPCs only |
-| `rooms` | Online room (0016): code `HT-1234` (unique while open), owner (can move), status `lobby` / `playing` / `finished`, the owner's game setup, `game_id` once started, reveal seconds | Nobody directly: room RPCs only |
-| `room_members` | Players of a room: team, captain (one per team), `joined_at`, `last_seen_at` (heartbeat) | Nobody directly: room RPCs only |
+| `room_questions` | Online (0018, 0023): one row per opened cell: asking / answering team, ambush, bounceBack, twoAnswers, benched player, friend call, time paused, reveal, verdict | Nobody directly: room RPCs only |
+| `rooms` | Online room (0016, 0023): code `HT-1234` (unique while open), owner (never moves), status `lobby` / `playing` / `finished`, the owner's game setup, `game_id` once started, `paused_at` while the owner is away | Nobody directly: room RPCs only |
+| `room_members` | Players of a room: team, `joined_at`, `last_seen_at` (heartbeat) | Nobody directly: room RPCs only |
+| `room_kicked` | Players the owner removed from a room (0023); they cannot join it again | Nobody directly: room RPCs only |
 | `private.free_game_claims` | SHA-256 of email & phone of people who used their free game | Nobody via the API |
 
 ## RPCs (app calls `supabase.rpc(...)`)
 
-> **Online rooms will change (client decisions, 2026-12-19).** The room tables and RPCs here describe what is deployed today. Not built yet: only the room owner picks cells, uses helpers and reveals; typed answers (`submit_answer`, `room_answers`), captains (`set_captain`) and the 90 s reveal (`reveal_if_due`) go away; the game pauses while the owner is away instead of moving the role. See `docs/ONLINE_DESIGN.md`.
+> **Online rooms are run by their owner (0023, client decisions 2026-12-19).** Only the owner acts; answers are spoken in an outside call. The old typed answers, captains, 90 s reveal and owner hand-over are gone. The rules: `docs/ONLINE_DESIGN.md`.
 
 | Function | Who | What |
 |---|---|---|
@@ -56,19 +56,23 @@ erDiagram
 | `start_game(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, state?, replay_of?)` | user | Uses the free game or 1 paid game (**"play again" with `replay_of` is always paid**), checks each team picked 3 distinct helpers, picks 36 questions that are neither played nor held by another unfinished game (nothing is recorded as played yet), sets the first turn from `starting_team`, returns the full game **with answers** (works offline after this) |
 | `get_game(game_id)` | user | Reload a game (continue on another device). Free. Refuses a room game (`room_game`) |
 | `save_game_progress(game_id, team1_score, team2_score, turn, team1_used_helpers, team2_used_helpers, pending_ambush, state?, answers?, finish?)` | user | Sync the local game. A team may only use helpers it picked, each once, and a used helper stays used; `pending_ambush` needs that team to have used `ambush`. `finish = true` ends it. Answered slots of a paid game are recorded as played. Refuses a room game (`room_game`) |
-| `create_room(category_ids, name, team1_name, team2_name, team1_helpers, team2_helpers, team)` | user | Online room with the game setup (checked now, charged on start). Returns the room state with its code |
-| `join_room(code, team)` | user | Join by `HT-4821` / `4821`, also after the start. 12 players, 6 per team (`room_full`, `team_full`). A member calling again keeps their team |
-| `room_heartbeat(room_id)` | member | "I'm here" (about every 10 s) + the room state. Moves the owner / a captain away > 2 min to the oldest connected player |
-| `get_room(room_id)` | member | The room state: setup, members (team, captain, owner, connected) |
-| `set_member_team(room_id, user_id, team)` | member / owner | Yourself in the lobby; the owner moves anyone any time |
-| `set_captain(room_id, user_id)` | owner | That player becomes their team's captain |
-| `leave_room(room_id)` | member | Leave for good; the last one out closes the room and its game |
-| `start_room(room_id)` | owner | Both teams need a player. Charges the owner one game (`start_game`). Phones get no answers |
-| `get_room_game(room_id)` | member | (0018) Board (no question text), scores, turn, helpers, `waiting_for`, `server_now`, and the open question in `active`: its text (left out for a benched viewer), timers, `sent` per team, `my_answers`; after the reveal, `reveal` holds the right answer and both teams' answers. Works after the game ended |
-| `pick_cell(room_id, slot)` | turn team's captain | Opens a cell, applies an armed ambush, starts the `reveal_seconds` countdown, records the question as played for the payer. `room_waiting` while a dropped player is inside the reconnect window |
-| `use_room_helper(room_id, helper, target_user?)` | turn team's captain | `ambush` on the board; `callFriend` (+`call_friend_seconds` to the countdown), `twoAnswers`, `benchPlayer` (a player of the other team), `bounceBack` (only before the asking team sent) on the open question |
-| `submit_answer(room_id, answers[])` | member | The team's answer, first send is final; two with `twoAnswers`; 1–200 chars each. Revealed as soon as every team that may answer sent |
-| `reveal_if_due(room_id)` | member | Reveals when the countdown is over (phones call it at zero) |
+| `create_room(category_ids, name)` | user | Online room, in the lobby, with its code; the owner is in team 1. Checked now, charged on start. No acting categories (`acting_not_online`) |
+| `update_room(room_id, team1_name?, team2_name?, team1_helpers?, team2_helpers?, name?, category_ids?)` | owner | The setup, in the lobby only. What is not sent stays |
+| `join_room(code)` | user | Join by `HT-4821` / `4821`, also after the start; a new player lands in the smaller team. 12 players (`room_full`). A member calling again comes back; the owner coming back resumes the game. `room_kicked` for a removed player |
+| `room_heartbeat(room_id)` | member | "I'm here" (about every 10 s) + the room state. Notices that the owner is gone (`online_presence_seconds`, 30) and pauses; the owner's own heartbeat resumes. Also works after the end |
+| `get_room(room_id)` | member | The room state: setup, `paused`, members (team, owner, connected) |
+| `get_my_rooms()` | user | The caller's open rooms, newest first: "Continue", also from another phone |
+| `set_member_team(room_id, user_id, team)` | owner | Moves a player, at any time (`team_full`: 6 per team) |
+| `kick_member(room_id, user_id)` | owner | Removes a player, who cannot join this room again |
+| `leave_room(room_id)` | member | A player leaves (the code brings them back). The owner leaving closes a lobby (nothing charged) or pauses a running game |
+| `start_room(room_id)` | owner | Both teams need a player, a name and 3 helpers. Charges the owner one game (`start_game`). Phones get no answers |
+| `replay_room(room_id)` | owner | "Play again" after the end: back to the lobby with the same players, teams and setup; `start_room` then charges a new **paid** game |
+| `get_room_game(room_id)` | member | Board (no question text), scores, turn, helpers, and the open question in `active`: its text (left out for a benched viewer), `elapsed_seconds` (counts up; stops in a friend call and while paused), `call_friend_seconds`, `answer_shown`; the right answer in `reveal` only after the reveal. Works after the game ended |
+| `pick_cell(room_id, slot)` | owner | Opens a cell for the team whose turn it is and applies an armed ambush |
+| `return_to_board(room_id)` | owner | Leaves the open question before its answer is revealed: the cell stays open and unplayed, the same team picks again, used helpers (and the ambush) stay used |
+| `reveal_answer(room_id, shown?)` | owner | Shows the answer to everyone and records the question as played for the payer. `shown = false`: back to the question, once revealed |
+| `use_room_helper(room_id, helper, target_user?)` | owner | For the team whose turn it is: `ambush` on the board; `callFriend` (the timer stops for `call_friend_seconds`), `twoAnswers`, `benchPlayer` (a player of the other team), `bounceBack` on the open question, before the reveal |
+| `end_call_friend(room_id)` | owner | Ends the friend call early |
 | `judge(room_id, answered_by)` | owner | After the reveal: `team1` / `team2` / `nobody`, scored like `GameEngine` (bounceBack: only the bounced-to team can win, `nobody` costs it; ambush). Turn passes; the 36th verdict ends the game |
 | `adjust_room_score(room_id, team, steps)` | owner | `steps * score_step` |
 | `finish_room(room_id)` | owner | Ends the room and its game |
@@ -84,12 +88,14 @@ Errors come back as Postgres error `P0001` with a stable code as the message:
 `game_finished`, `negative_score_not_allowed`, `invalid_answers`, `preview_not_found`,
 `unknown_product`, `purchase_not_found`, `invalid_argument`,
 `room_not_found`, `room_full`, `team_full`, `room_not_in_lobby`, `room_teams_incomplete`,
-`room_code_unavailable`, `room_game`, `room_not_playing`, `room_waiting`, `question_open`,
-`no_open_question`, `cell_closed`, `answers_closed`, `answer_already_sent`, `not_revealed`,
-`invalid_verdict`.
+`room_code_unavailable`, `room_game`, `room_not_playing`, `question_open`,
+`no_open_question`, `cell_closed`, `answers_closed`, `not_revealed`,
+`invalid_verdict`, `room_kicked`, `acting_not_online`, `room_not_finished`.
 
 **Realtime (online rooms):** the server broadcasts `room_changed` (`{room_id, event}`) on the private channel
-`room:<code>` after every change; phones then call `get_room`. Only room members may subscribe or track
+`room:<code>` after every change; phones then call `get_room` / `get_room_game`. Events: `joined`, `members`, `setup`,
+`started`, `question`, `helper`, `board`, `revealed`, `judged`, `score`, `paused`, `resumed`, `finished`,
+`replay`, `closed`. Only room members may subscribe or track
 presence there, and phones cannot broadcast.
 
 ## Edge functions
@@ -125,7 +131,7 @@ presence there, and phones cannot broadcast.
   the game frees them at once. `remaining_plays` counts only questions neither played nor held.
   When a tier runs out, `exhausted_category_policy` decides: `recycle_oldest` (default: played
   questions oldest first, then held ones) or `lock`.
-  Room games cannot call `save_game_progress`; `pick_cell` records the opened question instead.
+  Room games cannot call `save_game_progress`; `reveal_answer` records the question instead.
 - **Balance:** never stored as a number; it is `sum(delta)` of the ledger, so it is auditable.
 - **Account deletion:** deletes profile, games, history and balance. Purchases stay with
   `user_id = null` for revenue reports. The remaining balance is lost.
