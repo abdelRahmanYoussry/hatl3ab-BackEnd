@@ -90,10 +90,23 @@ over older docs). Read `docs/DATABASE.md` before changing anything.
 - Google Play: the client's personal developer account; package `com.hatl3ab.hatl3ab` is final.
 - CI (`.github/workflows/ci.yml`): local Supabase, all pgTAP tests, lint, Realtime test.
 
+## Decided 2026-12-11 (client)
+- Refunds remove all games of the refunded pack (the balance may go negative). No gifting in v1.
+- The question timer turns red after 60 s (replaces the 10-second button). Helper names are final.
+- Acting by QR is in v1. The client writes the Franco content.
+
+## Decided 2026-12-19 (client meeting)
+- Online is synced play: every player sees the same screens, only the room owner's buttons work
+  (pick, reveal, points, score). The owner is the judge and plays on a team. Answers are spoken in an
+  outside call: no typed answers, no captain, no 90 s reveal. When the owner leaves, the game pauses
+  and nobody takes over. Migrations 0016 / 0018 still follow the old plan: see `docs/ONLINE_DESIGN.md`.
+- Online ships with the first version: offline is frozen on 2026-12-25, online the week after.
+- Launch content: enough questions for 5 plays per category (was 10).
+
 ## Open questions (do not close them yourself)
-- Gifting rules; how much content gets Franco; video share and games per month (cost); spend cap.
-- Refunds: remove all games of the refunded pack (current, balance may go negative; provisional) vs only unplayed ones.
-- "10 seconds for the other team" button; final helper names; mini games; online mode.
+- Online (client): who designs the screens, acting categories, benchPlayer, removing a player, play
+  again, joining after the start, number of players, a normal player who drops.
+- Games per month (cost); spend cap; the actor web page and its domain; notifications.
 
 ## Commands
 ```powershell

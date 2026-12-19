@@ -44,6 +44,8 @@ erDiagram
 
 ## RPCs (app calls `supabase.rpc(...)`)
 
+> **Online rooms will change (client decisions, 2026-12-19).** The room tables and RPCs here describe what is deployed today. Not built yet: only the room owner picks cells, uses helpers and reveals; typed answers (`submit_answer`, `room_answers`), captains (`set_captain`) and the 90 s reveal (`reveal_if_due`) go away; the game pauses while the owner is away instead of moving the role. See `docs/ONLINE_DESIGN.md`.
+
 | Function | Who | What |
 |---|---|---|
 | `is_phone_available(country_code, phone)` | anyone | Sign-up form check |
