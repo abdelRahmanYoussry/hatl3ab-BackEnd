@@ -1,4 +1,4 @@
--- Online rooms, playing (0018, 0023): only the owner acts. Picking cells, back
+-- Online rooms, playing (0018, 0023, 0024): only the owner acts. Picking cells, back
 -- to the board, reveal, judging (GameEngine scoring), helpers, the timer with
 -- friend calls and pauses, finishing.
 begin;
@@ -72,10 +72,13 @@ select tests.login(1);
 insert into t values ('room', public.create_room(tests.cats(), 'Online night'));
 select tests.login(3);
 select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team2');
 select tests.login(2);
 select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team1');
 select tests.login(4);
 select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team2');
 select throws_ok($$select public.get_room_game(tests.room())$$, 'P0001', 'room_not_found',
   'there is no game before the start');
 
@@ -256,6 +259,9 @@ select is(tests.s() #>> '{active,call_friend_seconds}', '40', 'and so does the c
 
 select tests.login(1);
 select public.room_heartbeat(tests.room());
+select is(tests.see(3) #>> '{active,elapsed_seconds}', '50', 'still, until the owner continues');
+select tests.login(1);
+select public.resume_room(tests.room());
 insert into t values ('state', tests.see(3)) on conflict (key) do update set val = excluded.val;
 select is(tests.s() #>> '{room,paused}', 'false', 'the owner is back, on the same question');
 select is(tests.s() #>> '{active,elapsed_seconds}', '50', 'the timer goes on from where it stood');
@@ -283,6 +289,7 @@ where room_id = tests.room() and user_id = tests.u(1);
 set local role authenticated;
 select tests.login(1);
 select public.join_room(tests.code());
+select public.resume_room(tests.room());
 select is(tests.see(2) #>> '{active,elapsed_seconds}', '57', 'a second pause is left out as well');
 
 -- ===========================================================================
