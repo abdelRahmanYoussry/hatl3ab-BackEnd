@@ -1,9 +1,9 @@
-// End-to-end Realtime test of online play (Migrations 0016, 0018, 0023) on the LOCAL stack.
+// End-to-end Realtime test of online play (Migrations 0016, 0018, 0023, 0024) on the LOCAL stack.
 //
 // Four players and one outsider, each with their own client and their own
 // subscription to the private `room:<code>` channel, join a room and play: the
-// owner sets up, opens cells, reveals, judges, leaves and comes back, and plays
-// again. Every step checks that each player hears the server's `room_changed`
+// owner sets up, opens cells, reveals, judges, leaves and comes back, plays again
+// and takes the game offline. Every step checks that each player hears the server's `room_changed`
 // event and that get_room_game shows each player only what they may see.
 // Prints PASS/FAIL per check.
 //
@@ -100,9 +100,10 @@ const R = { p_room_id: room.id };
 console.log(`room ${room.code}`);
 check((await subscribe(p1, room.code)) === 'SUBSCRIBED', 'owner subscribes to the room channel');
 
-for (const p of [p3, p2, p4]) {
+for (const [p, team] of [[p3, 'team2'], [p2, 'team1'], [p4, 'team2']]) {
   await expectEvent([p1], 'joined', () => rpc(p, 'join_room', { p_code: room.code }), `p${p.n} joins`);
   check((await subscribe(p, room.code)) === 'SUBSCRIBED', `p${p.n} subscribes after joining`);
+  await expectEvent([p1, p], 'members', () => rpc(p, 'pick_team', { ...R, p_team: team }), `p${p.n} takes a seat`);
 }
 const outsider = await subscribe(p5, room.code);
 check(outsider !== 'SUBSCRIBED', 'an outsider cannot subscribe to the room', outsider);
@@ -147,7 +148,8 @@ const stopped = s3.active.elapsed_seconds;
 await sleep(2500);
 check((await rpc(p3, 'get_room_game', R)).active.elapsed_seconds === stopped, 'the timer stands still');
 check((await rpc(p1, 'get_my_rooms', {}))[0]?.id === room.id, 'the owner finds the game again');
-await expectEvent(players, 'resumed', () => rpc(p1, 'join_room', { p_code: room.code }), 'the owner is back');
+check((await rpc(p1, 'join_room', { p_code: room.code })).paused === true, 'the owner is back, the game still waits');
+await expectEvent(players, 'resumed', () => rpc(p1, 'resume_room', R), 'the owner continues');
 s3 = await rpc(p3, 'get_room_game', R);
 check(s3.active?.slot === 1 && s3.active.elapsed_seconds <= stopped + 1, 'on the same question, the timer goes on',
   `${stopped} -> ${s3.active?.elapsed_seconds}`);
@@ -169,9 +171,12 @@ await expectEvent(players, 'replay', () => rpc(p1, 'replay_room', R), 'play agai
 await expectEvent(players, 'started', () => rpc(p1, 'start_room', R), 'the new game starts');
 check((await rpc(p3, 'get_room_game', R)).cells.every((c) => !c.closed), 'with a fresh board');
 
-// ---- a removed player ---------------------------------------------------------
-await rpc(p1, 'kick_member', { ...R, p_user_id: p4.id });
-check((await rpcError(p4, 'join_room', { p_code: room.code }))?.includes('room_kicked'), 'a removed player cannot come back');
+// ---- continue offline -----------------------------------------------------------
+let offline;
+await expectEvent(players, 'offline', async () => { offline = await rpc(p1, 'continue_offline', R); }, 'the owner goes offline');
+check(offline.cells.length === 36 && !!offline.cells[0].answer_text, 'the owner gets the whole game');
+check((await rpc(p3, 'get_room', R)).continued_offline === true, 'the players see why the room closed');
+check((await rpcError(p4, 'join_room', { p_code: room.code }))?.includes('room_ended'), 'its code no longer works');
 check(p5.events.length === 0, 'the outsider heard nothing', String(p5.events.length));
 
 for (const p of [p1, p2, p3, p4, p5]) await p.client.removeAllChannels();

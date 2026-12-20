@@ -12,7 +12,7 @@ select ok(has_table_privilege(r, 'public.' || t, 'SELECT')
           and has_table_privilege(r, 'public.' || t, 'UPDATE')
           and has_table_privilege(r, 'public.' || t, 'DELETE'),
           format('%s may select, insert, update and delete %s', r, t))
-from unnest(array['app_settings', 'categories', 'packages', 'questions', 'room_kicked',
+from unnest(array['app_settings', 'categories', 'packages', 'questions',
                   'room_members', 'room_questions', 'rooms', 'sections']) t
 cross join unnest(array['anon', 'authenticated', 'service_role']) r;
 

@@ -134,6 +134,7 @@ select tests.login(2);
 insert into t values ('room', public.create_room(tests.cats(), 'Franco room'));
 select tests.login(1);
 select public.join_room(tests.v('room') ->> 'code');
+select public.pick_team((tests.v('room') ->> 'id')::uuid, 'team2');
 select tests.login(2);
 select public.update_room((tests.v('room') ->> 'id')::uuid, 'A', 'B',
   array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend']);

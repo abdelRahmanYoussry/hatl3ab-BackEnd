@@ -95,10 +95,13 @@ select tests.login(1);
 insert into t values ('room', public.create_room(tests.cats(), 'Media night'));
 select tests.login(3);
 select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team2');
 select tests.login(2);
 select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team1');
 select tests.login(4);
 select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team2');
 select tests.login(1);
 select public.update_room(tests.room(), 'Lions', 'Eagles',
   array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend']);
