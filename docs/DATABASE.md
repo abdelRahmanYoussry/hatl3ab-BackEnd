@@ -74,7 +74,7 @@ erDiagram
 | `pick_cell(room_id, slot)` | owner | Opens a cell for the team whose turn it is and applies an armed ambush |
 | `return_to_board(room_id)` | owner | Leaves the open question before its answer is revealed: the cell stays open and unplayed, the same team picks again, used helpers (and the ambush) stay used |
 | `reveal_answer(room_id, shown?)` | owner | Shows the answer to everyone and records the question as played for the payer. `shown = false`: back to the question, once revealed |
-| `use_room_helper(room_id, helper, target_user?)` | owner | For the team whose turn it is: `ambush` on the board; `callFriend` (the timer stops for `call_friend_seconds`), `twoAnswers`, `benchPlayer` (a player of the other team), `bounceBack` on the open question, before the reveal |
+| `use_room_helper(room_id, helper, target_user?)` | owner | For the team whose turn it is: `ambush` on the board; `callFriend` (the timer stops for `call_friend_seconds`), `twoAnswers`, `bounceBack` on the open question, before the reveal. `benchPlayer` is the other team's: it sits out a player of the team whose question is open, not after `bounceBack` (0028; a target of the other team still works the older way, for the build 0.1.0+3) |
 | `end_call_friend(room_id)` | owner | Ends the friend call early |
 | `judge(room_id, answered_by)` | owner | After the reveal: `team1` / `team2` / `nobody`, scored like `GameEngine` (bounceBack: only the bounced-to team can win, `nobody` costs it; ambush). Turn passes; the 36th verdict ends the game |
 | `adjust_room_score(room_id, team, steps)` | owner | `steps * score_step` |

@@ -196,8 +196,8 @@ select throws_ok($$select public.judge(tests.room(), 'team1')$$, 'P0001', 'no_op
 -- ===========================================================================
 select throws_ok($$select public.pick_cell(tests.room(), 0)$$, 'P0001', 'cell_closed', 'a closed cell cannot be picked');
 select lives_ok($$select public.pick_cell(tests.room(), 1)$$, 'the owner opens a cell for team 2');
-select throws_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(4))$$, 'P0001', 'invalid_argument',
-  'only a player of the other team sits out');
+select throws_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(4))$$, 'P0001', 'invalid_helper_usage',
+  'a team 2 player is for team 1 to bench, and it did not pick the helper');
 select lives_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(2))$$, 'a team 1 player sits out');
 select throws_ok($$select public.use_room_helper(tests.room(), 'twoAnswers')$$, 'P0001', 'invalid_helper_usage',
   'helpers stay the team''s own picks');
