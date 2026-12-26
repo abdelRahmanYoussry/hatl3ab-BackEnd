@@ -66,7 +66,7 @@ erDiagram
 | `swap_members(room_id, user1, user2)` | owner | Swaps two players of different teams, seat for seat (also when both teams are full) |
 | `shuffle_teams(room_id)` | owner | Splits everyone at random into two even teams, in the lobby |
 | `leave_room(room_id)` | member | A player leaves (the code brings them back). The owner leaving closes a lobby (nothing charged) or pauses a running game |
-| `start_room(room_id)` | owner | Both teams need a player, a name and 3 helpers; whoever picked no team goes to the smaller one. Charges the owner one game (`start_game`). Phones get no answers |
+| `start_room(room_id)` | owner | Both teams need a player, a name and 3 helpers; whoever picked no team goes to the smaller one. `bench_one_player` when a team has the `benchPlayer` helper and the other team has one player (0027). Charges the owner one game (`start_game`). Phones get no answers |
 | `resume_room(room_id)` | owner | "Continue" after a pause, once each team has a connected player (`room_team_offline`). The pause is taken off the timers |
 | `continue_offline(room_id)` | owner | The owner finishes the game on their own phone. Final: the room is over (`offline`), an open question goes back to the board, and the game becomes a normal one (`get_game`, `save_game_progress`). Returns the same payload as `get_game` |
 | `replay_room(room_id)` | owner | "Play again" after the end: back to the lobby with the same players, teams and setup; `start_room` then charges a new **paid** game |
