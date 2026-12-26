@@ -137,7 +137,7 @@ select public.join_room(tests.v('room') ->> 'code');
 select public.pick_team((tests.v('room') ->> 'id')::uuid, 'team2');
 select tests.login(2);
 select public.update_room((tests.v('room') ->> 'id')::uuid, 'A', 'B',
-  array['callFriend','ambush','twoAnswers'], array['benchPlayer','bounceBack','callFriend']);
+  array['callFriend','ambush','twoAnswers'], array['ambush','bounceBack','callFriend']);
 select public.start_room((tests.v('room') ->> 'id')::uuid);
 
 -- Open a cell whose question has a Franco text.

@@ -11,14 +11,15 @@ create table tests.t (key text primary key, val jsonb);
 grant all on tests.t to authenticated;
 set local search_path = tests, public, extensions;
 
--- u1 (owner, team1), u2 (team1), u3 (team2, alone).
+-- u1 (owner, team1), u2 (team1), u3 (team2). u4 sits with u3 in team 2 for the
+-- start (0027) and leaves before the bench test.
 insert into auth.users (id, email, raw_user_meta_data)
 select ('00000000-0000-4000-8000-0000000002' || lpad(n::text, 2, '0'))::uuid,
        'qa' || n || '@test.local',
        jsonb_build_object('first_name', 'Q' || n, 'last_name', 'Test', 'country_code', '+20',
                           'phone', '10092000' || lpad(n::text, 2, '0'), 'birth_date', '1990-01-01',
                           'terms_accepted', true)
-from generate_series(1, 3) n;
+from generate_series(1, 4) n;
 
 create function tests.u(n integer) returns uuid language sql as $$
   select ('00000000-0000-4000-8000-0000000002' || lpad(n::text, 2, '0'))::uuid
@@ -101,6 +102,10 @@ select public.set_member_team(tests.room(), tests.u(1), 'team1');
 select public.set_member_team(tests.room(), tests.u(2), 'team1');
 select public.set_member_team(tests.room(), tests.u(3), 'team2');
 
+select tests.login(4);
+select public.join_room(tests.code());
+select public.pick_team(tests.room(), 'team2');
+
 select tests.login(1);
 select public.update_room(tests.room(), 'Lions', 'Eagles',
   array['callFriend','benchPlayer','twoAnswers'], array['callFriend','ambush','bounceBack']);
@@ -140,6 +145,9 @@ select throws_ok($$select public.open_call_friend(tests.room())$$, 'P0001', 'inv
 -- ===========================================================================
 -- benchPlayer: not the only player of a team
 -- ===========================================================================
+select tests.login(4);
+select public.leave_room(tests.room());
+select tests.login(1);
 select throws_ok($$select public.use_room_helper(tests.room(), 'benchPlayer', tests.u(3))$$, 'P0001',
   'bench_one_player', 'team 2 has one player');
 select is(tests.see(1) #>> '{game,team1_used_helpers}', '["callFriend"]', 'the helper stays unused');
